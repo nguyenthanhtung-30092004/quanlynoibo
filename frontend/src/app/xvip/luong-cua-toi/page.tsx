@@ -146,6 +146,22 @@ export default function MyPayrollPage() {
               value={`+${vnd(result.overtimePay)}`}
               tone="plus"
             />
+            {result.mealPay > 0 && (
+              <Line
+                label="Tiền ăn"
+                note={`${vnd(result.mealPerDay)} × ${num(result.workDays)} công`}
+                value={`+${vnd(result.mealPay)}`}
+                tone="plus"
+              />
+            )}
+            {result.overtimeMealPay > 0 && (
+              <Line
+                label="Tiền ăn tăng ca"
+                note={`Tăng ca ${num(result.overtimeHours)} giờ = ${result.overtimeMealDays} công ngày ăn (đủ 3 giờ = 1 công)`}
+                value={`+${vnd(result.overtimeMealPay)}`}
+                tone="plus"
+              />
+            )}
             <Line
               label="Trừ vào muộn"
               note={result.lateMinutes > 0 ? `Muộn ${result.lateMinutes} phút` : 'Không đi muộn'}

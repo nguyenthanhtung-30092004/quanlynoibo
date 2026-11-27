@@ -33,6 +33,8 @@ export interface PayrollConfig {
   latePenaltyPerMinute: number;
   /** Tăng ca: mỗi giờ tăng ca được bấy nhiêu đồng (0 = không tính) */
   overtimePerHour: number;
+  /** Tiền ăn cả tháng khi đi đủ công (0 = không tính); tăng ca đủ 3 giờ được thêm 1 công ngày ăn */
+  mealPerMonth: number;
   /** Bảo hiểm trừ vào lương mỗi tháng: mức mặc định cho nhân viên chưa có số riêng của tháng đó */
   insuranceDefault: number;
   /** Mức phụ cấp (đồng/tháng) của từng loại: ai được tick loại nào thì tháng đó được cộng mức này */

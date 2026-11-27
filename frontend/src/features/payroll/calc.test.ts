@@ -17,6 +17,8 @@ const config: PayrollConfig = {
   overRate: { threshold: 30_000_000, percent: 10 },
   latePenaltyPerMinute: 0,
   overtimePerHour: 0,
+  // 0 để các phép tính khác không bị lẫn tiền ăn; phần tiền ăn có bộ test riêng bên dưới
+  mealPerMonth: 0,
   // 0 để các phép tính khác không bị lẫn khoản bảo hiểm; phần bảo hiểm có bộ test riêng bên dưới
   insuranceDefault: 0,
   allowances: { manager: 1_000_000, training: 500_000, posting: 300_000 },
@@ -335,5 +337,36 @@ describe('tăng ca', () => {
     expect(
       computePayroll({ config: { ...config, overtimePerHour: 25_000 }, daysInMonth: 31, daily: {}, entry: entry() }).overtimePay,
     ).toBe(0);
+  });
+});
+
+describe('tiền ăn và tiền ăn tăng ca', () => {
+  const meal = { ...config, mealPerMonth: 600_000 };
+
+  it('tiền ăn = 600.000 ÷ công chuẩn × công thực tế, cộng vào tổng lương', () => {
+    // Tháng 31 ngày: công chuẩn 27; đi 25 công -> 600.000 / 27 * 25 = 555.556
+    const r = computePayroll({ config: meal, daysInMonth: 31, daily: {}, entry: entry({ workDays: 25 }) });
+    expect(r.mealPay).toBe(Math.round((600_000 / 27) * 25));
+    const without = computePayroll({ config, daysInMonth: 31, daily: {}, entry: entry({ workDays: 25 }) });
+    expect(r.total - without.total).toBe(r.mealPay);
+  });
+
+  it('đi đủ công thì được trọn 600.000', () => {
+    expect(computePayroll({ config: meal, daysInMonth: 30, daily: {}, entry: entry({ workDays: 26 }) }).mealPay).toBe(600_000);
+  });
+
+  it('tăng ca cộng dồn cả tháng, đủ 3 giờ = 1 công ngày ăn, phần lẻ bỏ', () => {
+    const at = (overtimeHours: number) =>
+      computePayroll({ config: meal, daysInMonth: 31, daily: {}, entry: entry(), overtimeHours });
+    expect(at(2.5)).toMatchObject({ overtimeMealDays: 0, overtimeMealPay: 0 });
+    expect(at(3)).toMatchObject({ overtimeMealDays: 1, overtimeMealPay: Math.round(600_000 / 27) });
+    expect(at(8.5)).toMatchObject({ overtimeMealDays: 2, overtimeMealPay: Math.round((600_000 / 27) * 2) });
+    // Tiền ăn tăng ca cộng thêm vào tổng, độc lập với tiền tăng ca theo giờ
+    expect(at(6).total - at(0).total).toBe(at(6).overtimeMealPay);
+  });
+
+  it('mức tiền ăn để 0 thì không tính cả hai khoản', () => {
+    const r = computePayroll({ config, daysInMonth: 31, daily: {}, entry: entry(), overtimeHours: 9 });
+    expect(r).toMatchObject({ mealPay: 0, overtimeMealDays: 3, overtimeMealPay: 0 });
   });
 });

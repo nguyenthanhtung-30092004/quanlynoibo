@@ -40,6 +40,11 @@ export interface PayrollConfig {
   /** Tăng ca: mỗi giờ tăng ca được bấy nhiêu đồng (0 = không tính) */
   overtimePerHour: number;
   /**
+   * Tiền ăn cả tháng khi đi đủ công (0 = không tính). Tiền ăn = mức này ÷ công chuẩn × công thực tế;
+   * tiền ăn tăng ca: cứ đủ 3 giờ tăng ca trong tháng thì được thêm 1 công ngày ăn (= mức này ÷ công chuẩn).
+   */
+  mealPerMonth: number;
+  /**
    * Bảo hiểm trừ vào lương mỗi tháng: mức mặc định áp cho mọi nhân viên chưa có số riêng.
    * Khi lưu bảng lương của một tháng, mức này được chốt thẳng vào từng nhân viên của tháng đó
    * (xem `PayrollService.save`), nên đổi mức mặc định sau này không làm đổi các tháng đã lưu.
@@ -95,6 +100,7 @@ export const DEFAULT_PAYROLL_CONFIG: PayrollConfig = {
   overRate: { threshold: 30_000_000, percent: 10 },
   latePenaltyPerMinute: 25_000,
   overtimePerHour: 25_000,
+  mealPerMonth: 600_000,
   insuranceDefault: 567_000,
   allowances: { manager: 1_000_000, training: 1_000_000, posting: 1_000_000 },
 };
@@ -170,6 +176,7 @@ export function sanitizeConfig(input: unknown): PayrollConfig {
     },
     latePenaltyPerMinute: num(raw.latePenaltyPerMinute, def.latePenaltyPerMinute, 0, 10_000_000),
     overtimePerHour: num(raw.overtimePerHour, def.overtimePerHour, 0, 10_000_000),
+    mealPerMonth: num(raw.mealPerMonth, def.mealPerMonth, 0, 100_000_000),
     insuranceDefault: num(raw.insuranceDefault, def.insuranceDefault),
     allowances: sanitizeAllowanceAmounts(raw.allowances, raw.managerAllowance),
   };

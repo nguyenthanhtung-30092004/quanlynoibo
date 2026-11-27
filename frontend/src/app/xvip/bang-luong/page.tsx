@@ -12,7 +12,13 @@ import {
 import { ApiError } from '@/lib/api-client';
 import { shiftMonth, monthLabel } from '@/lib/month';
 import { getVnToday } from '@/lib/time';
-import { computePayroll, monthLateMinutes, monthOvertimeHours, standardDays } from '@/features/payroll/calc';
+import {
+  computePayroll,
+  monthLateMinutes,
+  monthOvertimeHours,
+  standardDays,
+  type PayrollResult,
+} from '@/features/payroll/calc';
 import { DeductionsModal } from '@/features/payroll/DeductionsModal';
 import { FormulaPanel } from '@/features/payroll/FormulaPanel';
 import { PayrollDetailModal } from '@/features/payroll/PayrollDetailModal';
@@ -39,6 +45,15 @@ const entriesOf = (data: PayrollData): Entries =>
   Object.fromEntries(data.staff.map((s) => [s.id, s.entry]));
 
 const vnd = (n: number) => `${n < 0 ? '-' : ''}${money(Math.abs(n))}đ`;
+
+/** Chú thích dưới ô tiền ăn: ăn theo công, cộng phần ăn tăng ca (cứ đủ 3 giờ tăng ca = 1 công) */
+function mealNote(result: PayrollResult, config: PayrollConfig): string {
+  if (config.mealPerMonth <= 0) return 'chưa đặt mức tiền ăn';
+  const meal = `${money(result.mealPay)} ăn theo công`;
+  return result.overtimeMealDays > 0
+    ? `${meal} + ${money(result.overtimeMealPay)} ăn tăng ca (${result.overtimeMealDays} công)`
+    : meal;
+}
 
 /**
  * Một hàng nút nhỏ bật/tắt các phụ cấp (trưởng phòng, đào tạo, đăng bài) của người này trong tháng.
@@ -238,6 +253,8 @@ export default function PayrollPage() {
       overBonus: rows.reduce((sum, r) => sum + r.result.overBonus, 0),
       latePenalty: rows.reduce((sum, r) => sum + r.result.latePenalty, 0),
       overtimePay: rows.reduce((sum, r) => sum + r.result.overtimePay, 0),
+      mealPay: rows.reduce((sum, r) => sum + r.result.mealPay, 0),
+      overtimeMealPay: rows.reduce((sum, r) => sum + r.result.overtimeMealPay, 0),
       insurance: rows.reduce((sum, r) => sum + r.result.insurance, 0),
       advance: rows.reduce((sum, r) => sum + r.result.advance, 0),
       deductionTotal: rows.reduce((sum, r) => sum + r.result.deductionTotal, 0),
@@ -402,6 +419,10 @@ export default function PayrollPage() {
                   <span className="block text-[10px] font-normal normal-case text-slate-400">Theo giờ ở lại thêm</span>
                 </th>
                 <th className={`${TH} text-right`}>
+                  Tiền ăn
+                  <span className="block text-[10px] font-normal normal-case text-slate-400">Theo công · 3 giờ tăng ca = 1 công</span>
+                </th>
+                <th className={`${TH} text-right`}>
                   Bảo hiểm
                   <span className="block text-[10px] font-normal normal-case text-slate-400">Riêng từng tháng</span>
                 </th>
@@ -544,6 +565,20 @@ export default function PayrollPage() {
                             : 'không tăng ca'}
                         </span>
                       </td>
+                      <td className={`${TD} text-right`}>
+                        <span
+                          className={`tnum font-bold ${
+                            result.mealPay + result.overtimeMealPay > 0 ? 'text-teal-700 dark:text-teal-400' : 'text-slate-400'
+                          }`}
+                        >
+                          {result.mealPay + result.overtimeMealPay > 0
+                            ? `+${vnd(result.mealPay + result.overtimeMealPay)}`
+                            : vnd(0)}
+                        </span>
+                        <span className="block text-[11px] text-slate-400">
+                          {mealNote(result, config)}
+                        </span>
+                      </td>
                       <td className={`${TD} text-right`} onClick={(e) => e.stopPropagation()}>
                         <MoneyInput
                           align="right"
@@ -611,6 +646,9 @@ export default function PayrollPage() {
                   </td>
                   <td className={`${TD} text-right tnum font-black text-teal-700 dark:text-teal-400`}>
                     {totals.overtimePay > 0 ? `+${vnd(totals.overtimePay)}` : vnd(0)}
+                  </td>
+                  <td className={`${TD} text-right tnum font-black text-teal-700 dark:text-teal-400`}>
+                    {totals.mealPay + totals.overtimeMealPay > 0 ? `+${vnd(totals.mealPay + totals.overtimeMealPay)}` : vnd(0)}
                   </td>
                   <td className={`${TD} text-right tnum font-black text-red-600 dark:text-red-400`}>
                     {totals.insurance > 0 ? `−${vnd(totals.insurance)}` : vnd(0)}
@@ -742,6 +780,17 @@ export default function PayrollPage() {
                       >
                         <span className={result.overtimePay > 0 ? 'text-teal-700 dark:text-teal-400' : 'text-slate-400'}>
                           {result.overtimePay > 0 ? `+${vnd(result.overtimePay)}` : vnd(0)}
+                        </span>
+                      </Line>
+                      <Line label="Tiền ăn" note={mealNote(result, config)}>
+                        <span
+                          className={
+                            result.mealPay + result.overtimeMealPay > 0 ? 'text-teal-700 dark:text-teal-400' : 'text-slate-400'
+                          }
+                        >
+                          {result.mealPay + result.overtimeMealPay > 0
+                            ? `+${vnd(result.mealPay + result.overtimeMealPay)}`
+                            : vnd(0)}
                         </span>
                       </Line>
                       {/* Bảo hiểm bằng 0 thì bỏ dòng này (ô nhập bên dưới vẫn còn để đặt lại) */}
@@ -878,6 +927,11 @@ export default function PayrollPage() {
                       {totals.overtimePay > 0 ? `+${vnd(totals.overtimePay)}` : vnd(0)}
                     </span>
                   </Line>
+                  <Line label="Tiền ăn">
+                    <span className="text-teal-700 dark:text-teal-400">
+                      {totals.mealPay + totals.overtimeMealPay > 0 ? `+${vnd(totals.mealPay + totals.overtimeMealPay)}` : vnd(0)}
+                    </span>
+                  </Line>
                   <Line label="Bảo hiểm">
                     <span className="text-red-600 dark:text-red-400">
                       {totals.insurance > 0 ? `−${vnd(totals.insurance)}` : vnd(0)}
@@ -954,7 +1008,7 @@ export default function PayrollPage() {
             <>
               <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-900 dark:bg-emerald-950/30">
                 <div className="font-black text-emerald-900 dark:text-emerald-200">
-                  Tổng lương = Lương cứng (1·2·3) + Thưởng ngày (4) + Thưởng tháng (5) + Thưởng vượt mốc (6) − Trừ vào muộn (7) + Tiền tăng ca (8) + Phụ cấp trưởng phòng / đào tạo / đăng bài (10) − Bảo hiểm (9) − Ứng lương (nhập từng tháng) − Trừ do lỗi (nhập từng tháng)
+                  Tổng lương = Lương cứng (1·2·3) + Thưởng ngày (4) + Thưởng tháng (5) + Thưởng vượt mốc (6) − Trừ vào muộn (7) + Tiền tăng ca (8) + Tiền ăn và tiền ăn tăng ca (11) + Phụ cấp trưởng phòng / đào tạo / đăng bài (10) − Bảo hiểm (9) − Ứng lương (nhập từng tháng) − Trừ do lỗi (nhập từng tháng)
                 </div>
                 <p className="mt-1 text-xs text-emerald-800/80 dark:text-emerald-300/80">
                   &ldquo;Doanh số&rdquo; ở đây chính là hoa hồng được tổng hợp theo ngày vào sổ (ngày tạo vé), không tính theo ngày khách khởi hành. Công thức dùng chung cho mọi tháng; sửa số nào, bảng lương
@@ -972,6 +1026,8 @@ export default function PayrollPage() {
               {money(config.overRate.threshold)}: {config.overRate.percent}% phần vượt.
               {config.latePenaltyPerMinute > 0 && ` Vào muộn trừ ${money(config.latePenaltyPerMinute)}đ mỗi phút.`}
               {config.overtimePerHour > 0 && ` Tăng ca ${money(config.overtimePerHour)}đ mỗi giờ.`}
+              {config.mealPerMonth > 0 &&
+                ` Tiền ăn ${money(config.mealPerMonth)}đ/tháng ÷ ${std} × công thực tế, tăng ca đủ 3 giờ thêm 1 công ngày ăn.`}
               {config.insuranceDefault > 0 && ` Bảo hiểm mặc định ${money(config.insuranceDefault)}đ mỗi tháng.`}
               {` Phụ cấp mỗi tháng: ${ALLOWANCES.filter((a) => config.allowances[a.key] > 0)
                 .map((a) => `${a.label} +${money(config.allowances[a.key])}đ`)

@@ -40,6 +40,14 @@ export interface PayrollResult {
   overtimeHours: number;
   /** Tiền tăng ca = số giờ tăng ca × mức mỗi giờ */
   overtimePay: number;
+  /** Tiền ăn 1 công = tiền ăn cả tháng ÷ công chuẩn */
+  mealPerDay: number;
+  /** Tiền ăn = tiền ăn 1 công × công thực tế */
+  mealPay: number;
+  /** Số công ngày ăn được cộng nhờ tăng ca: cứ đủ 3 giờ tăng ca (cộng cả tháng) là 1 công */
+  overtimeMealDays: number;
+  /** Tiền ăn tăng ca = tiền ăn 1 công × số công ngày ăn tăng ca */
+  overtimeMealPay: number;
   /** Bảo hiểm trừ vào lương tháng này (số dương, đã trừ khỏi tổng lương) */
   insurance: number;
   /** Tiền ứng lương đã trả trước trong tháng (số dương, đã trừ khỏi tổng lương) */
@@ -102,6 +110,9 @@ export function dayBonus(commission: number, tiers: PayrollConfig['dailyBonuses'
   return best;
 }
 
+/** Đủ bấy nhiêu giờ tăng ca (cộng dồn cả tháng) thì được tính 1 công ngày ăn */
+export const OVERTIME_HOURS_PER_MEAL = 3;
+
 export function computePayroll(input: {
   config: PayrollConfig;
   daysInMonth: number;
@@ -147,6 +158,12 @@ export function computePayroll(input: {
 
   const overtimePay = Math.round(overtimeHours * Math.max(0, config.overtimePerHour));
 
+  // Tiền ăn: chia theo công như lương cứng; tăng ca cộng dồn cả tháng, đủ 3 giờ thêm 1 công ngày ăn (phần lẻ bỏ)
+  const mealPerDay = Math.max(0, config.mealPerMonth ?? 0) / std;
+  const mealPay = Math.round(mealPerDay * workDays);
+  const overtimeMealDays = Math.floor(overtimeHours / OVERTIME_HOURS_PER_MEAL);
+  const overtimeMealPay = Math.round(mealPerDay * overtimeMealDays);
+
   // Số riêng của tháng nếu đã có, chưa có thì dùng mức mặc định hiện hành
   const insurance = Math.max(0, entry.insurance ?? config.insuranceDefault);
 
@@ -169,6 +186,8 @@ export function computePayroll(input: {
     overBonus -
     latePenalty +
     overtimePay +
+    mealPay +
+    overtimeMealPay +
     allowanceTotal -
     insurance -
     advance -
@@ -190,6 +209,10 @@ export function computePayroll(input: {
     latePenalty,
     overtimeHours,
     overtimePay,
+    mealPerDay: Math.round(mealPerDay),
+    mealPay,
+    overtimeMealDays,
+    overtimeMealPay,
     insurance,
     advance,
     allowances,

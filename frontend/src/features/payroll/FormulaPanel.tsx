@@ -24,6 +24,7 @@ export const DEFAULT_CONFIG: PayrollConfig = {
   overRate: { threshold: 30_000_000, percent: 10 },
   latePenaltyPerMinute: 25_000,
   overtimePerHour: 25_000,
+  mealPerMonth: 600_000,
   insuranceDefault: 567_000,
   allowances: { manager: 1_000_000, training: 1_000_000, posting: 1_000_000 },
 };
@@ -471,6 +472,35 @@ export function FormulaPanel({
                   />
                 </Field>
               ))}
+            </div>
+          </Rule>
+
+          {/* 11. Tiền ăn và tiền ăn tăng ca */}
+          <Rule
+            no={11}
+            title="Tiền ăn và tiền ăn tăng ca"
+            desc="Tiền ăn chia theo công giống lương cứng: tiền ăn cả tháng ÷ công chuẩn × công thực tế. Tiền ăn tăng ca: cộng giờ tăng ca cả tháng, cứ đủ 3 giờ được thêm 1 công ngày ăn (phần lẻ dưới 3 giờ không tính). Để 0 là không tính cả hai khoản."
+            example={
+              config.mealPerMonth > 0 ? (
+                <>
+                  1 công ngày ăn = {vnd(config.mealPerMonth)} ÷ {std} = {vnd(config.mealPerMonth / std)}. Đi {std - 2} công:
+                  tiền ăn <b>+{vnd((config.mealPerMonth / std) * (std - 2))}</b>. Tăng ca cả tháng 7 giờ = 2 công ngày ăn:
+                  tiền ăn tăng ca <b>+{vnd((config.mealPerMonth / std) * 2)}</b>.
+                </>
+              ) : (
+                <>Đang để 0đ nên chưa tính tiền ăn.</>
+              )
+            }
+          >
+            <div className="max-w-xs">
+              <Field label="Tiền ăn cả tháng (đủ công)" unit="đ / tháng">
+                <MoneyInput
+                  className="!h-10"
+                  ariaLabel="Tiền ăn cả tháng"
+                  value={config.mealPerMonth}
+                  onChange={(mealPerMonth) => set({ mealPerMonth })}
+                />
+              </Field>
             </div>
           </Rule>
         </div>
