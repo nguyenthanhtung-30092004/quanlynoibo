@@ -954,8 +954,9 @@ export function OrderFormModal({
                   error={formErrors.departureDate}
                 >
                   <DateInput
-                    // Nhân viên không chọn ngày đã qua; Admin được sửa vé về các ngày trước (tạo mới vẫn không)
-                    min={isAdmin && editingId ? undefined : getVnToday()}
+                    // Nhân viên không chọn ngày đã qua; Admin được sửa vé và đặt lại đơn về các ngày trước
+                    // (tạo vé mới bình thường vẫn bắt đầu từ hôm nay)
+                    min={isAdmin && (editingId || rebookFromId) ? undefined : getVnToday()}
                     value={formState.departureDate}
                     invalid={!!formErrors.departureDate}
                     onChange={(v) => {

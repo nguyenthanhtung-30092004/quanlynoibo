@@ -274,21 +274,18 @@ describe('giờ đi trong ngày hôm nay', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('Admin được tạo vé cho giờ đã qua của hôm nay nhưng không được tạo cho ngày đã qua', async () => {
+  it('Admin được tạo vé (đặt lại đơn) cho giờ đã qua của hôm nay và cho ngày đã qua', async () => {
     freezeAtMorning();
     const { service, saved } = build();
     await service.create(
       { ...baseDto, departureDate: getBusinessDate(), departureTime: '00:00', vehicleType: 'Xe Limousine', seatCount: 1 } as never,
       admin,
     );
-    expect(saved).toHaveLength(1);
-    await expect(
-      service.create(
-        { ...baseDto, departureDate: '2000-01-01', departureTime: '00:00', vehicleType: 'Xe Limousine', seatCount: 1 } as never,
-        admin,
-      ),
-    ).rejects.toThrow('Không thể tạo vé cho ngày đã qua.');
-    expect(saved).toHaveLength(1);
+    await service.create(
+      { ...baseDto, departureDate: '2000-01-01', departureTime: '00:00', vehicleType: 'Xe Limousine', seatCount: 1 } as never,
+      admin,
+    );
+    expect(saved).toHaveLength(2);
   });
 });
 

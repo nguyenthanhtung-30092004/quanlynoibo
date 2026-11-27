@@ -172,9 +172,9 @@ export class OrdersCommandService {
       );
     }
 
-    // Không tạo vé cho ngày đã qua, kể cả Admin; giờ đã qua của hôm nay thì chỉ Admin được bỏ qua.
+    // Nhân viên không tạo vé cho ngày đã qua. Admin được (đặt lại đơn từ vé cũ, nhập bù vé quên ghi).
     // Nhập bù có chỉ định ngày vào sổ (nhập file) thì không bị chặn
-    if (!options.entryDate) {
+    if (actor.role !== UserRole.ADMIN && !options.entryDate) {
       const past = departurePastReason(dto.departureDate, dto.departureTime);
       if (past === 'DATE') throw new BadRequestException('Không thể tạo vé cho ngày đã qua.');
     }
