@@ -238,14 +238,11 @@ export default function PayrollPage() {
           }),
         };
       })
-      .sort((a, b) => {
-        const levelA = a.entry?.level ?? 0;
-        const levelB = b.entry?.level ?? 0;
-        if (levelB !== levelA) {
-          return levelB - levelA;
-        }
-        return a.staff.fullName.localeCompare(b.staff.fullName, 'vi');
-      });
+      // Tổng lương cao nhất lên đầu; bằng nhau thì xếp theo tên
+      .sort(
+        (a, b) =>
+          b.result.total - a.result.total || a.staff.fullName.localeCompare(b.staff.fullName, 'vi'),
+      );
   }, [data, config, entries, att, congById, lateById, overtimeById]);
 
   // Giữ số thứ tự gốc (theo bảng đầy đủ) để lọc xong STT không bị đánh lại từ 1
