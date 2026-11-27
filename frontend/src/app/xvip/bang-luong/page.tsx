@@ -46,13 +46,26 @@ const entriesOf = (data: PayrollData): Entries =>
 
 const vnd = (n: number) => `${n < 0 ? '-' : ''}${money(Math.abs(n))}đ`;
 
-/** Chú thích dưới ô tiền ăn: ăn theo công, cộng phần ăn tăng ca (cứ đủ 3 giờ tăng ca = 1 công) */
+/** Chú thích dưới ô tiền ăn: tiền ăn 1 công × công thực tế */
 function mealNote(result: PayrollResult, config: PayrollConfig): string {
   if (config.mealPerMonth <= 0) return 'chưa đặt mức tiền ăn';
-  const meal = `${money(result.mealPay)} ăn theo công`;
-  return result.overtimeMealDays > 0
-    ? `${meal} + ${money(result.overtimeMealPay)} ăn tăng ca (${result.overtimeMealDays} công)`
-    : meal;
+  return `${money(result.mealPerDay)} × ${String(result.workDays).replace('.', ',')} công`;
+}
+
+/** Chú thích dưới ô tiền ăn tăng ca: cứ đủ 3 giờ tăng ca trong tháng = 1 công ngày ăn */
+function overtimeMealNote(result: PayrollResult, config: PayrollConfig): string {
+  if (config.mealPerMonth <= 0) return 'chưa đặt mức tiền ăn';
+  if (result.overtimeMealDays === 0) return 'chưa đủ 3 giờ tăng ca';
+  return `${String(result.overtimeHours).replace('.', ',')} giờ = ${result.overtimeMealDays} công ăn`;
+}
+
+/** Số tiền cộng: lớn hơn 0 thì có dấu + và màu xanh, bằng 0 thì xám */
+function PlusMoney({ value }: { value: number }) {
+  return (
+    <span className={value > 0 ? 'text-teal-700 dark:text-teal-400' : 'text-slate-400'}>
+      {value > 0 ? `+${vnd(value)}` : vnd(0)}
+    </span>
+  );
 }
 
 /**
@@ -420,7 +433,11 @@ export default function PayrollPage() {
                 </th>
                 <th className={`${TH} text-right`}>
                   Tiền ăn
-                  <span className="block text-[10px] font-normal normal-case text-slate-400">Theo công · 3 giờ tăng ca = 1 công</span>
+                  <span className="block text-[10px] font-normal normal-case text-slate-400">Theo công thực tế</span>
+                </th>
+                <th className={`${TH} text-right`}>
+                  Tiền ăn tăng ca
+                  <span className="block text-[10px] font-normal normal-case text-slate-400">Đủ 3 giờ = 1 công ăn</span>
                 </th>
                 <th className={`${TH} text-right`}>
                   Bảo hiểm
@@ -566,18 +583,16 @@ export default function PayrollPage() {
                         </span>
                       </td>
                       <td className={`${TD} text-right`}>
-                        <span
-                          className={`tnum font-bold ${
-                            result.mealPay + result.overtimeMealPay > 0 ? 'text-teal-700 dark:text-teal-400' : 'text-slate-400'
-                          }`}
-                        >
-                          {result.mealPay + result.overtimeMealPay > 0
-                            ? `+${vnd(result.mealPay + result.overtimeMealPay)}`
-                            : vnd(0)}
+                        <span className="tnum font-bold">
+                          <PlusMoney value={result.mealPay} />
                         </span>
-                        <span className="block text-[11px] text-slate-400">
-                          {mealNote(result, config)}
+                        <span className="block text-[11px] text-slate-400">{mealNote(result, config)}</span>
+                      </td>
+                      <td className={`${TD} text-right`}>
+                        <span className="tnum font-bold">
+                          <PlusMoney value={result.overtimeMealPay} />
                         </span>
+                        <span className="block text-[11px] text-slate-400">{overtimeMealNote(result, config)}</span>
                       </td>
                       <td className={`${TD} text-right`} onClick={(e) => e.stopPropagation()}>
                         <MoneyInput
@@ -647,8 +662,11 @@ export default function PayrollPage() {
                   <td className={`${TD} text-right tnum font-black text-teal-700 dark:text-teal-400`}>
                     {totals.overtimePay > 0 ? `+${vnd(totals.overtimePay)}` : vnd(0)}
                   </td>
-                  <td className={`${TD} text-right tnum font-black text-teal-700 dark:text-teal-400`}>
-                    {totals.mealPay + totals.overtimeMealPay > 0 ? `+${vnd(totals.mealPay + totals.overtimeMealPay)}` : vnd(0)}
+                  <td className={`${TD} text-right tnum font-black`}>
+                    <PlusMoney value={totals.mealPay} />
+                  </td>
+                  <td className={`${TD} text-right tnum font-black`}>
+                    <PlusMoney value={totals.overtimeMealPay} />
                   </td>
                   <td className={`${TD} text-right tnum font-black text-red-600 dark:text-red-400`}>
                     {totals.insurance > 0 ? `−${vnd(totals.insurance)}` : vnd(0)}
@@ -783,15 +801,10 @@ export default function PayrollPage() {
                         </span>
                       </Line>
                       <Line label="Tiền ăn" note={mealNote(result, config)}>
-                        <span
-                          className={
-                            result.mealPay + result.overtimeMealPay > 0 ? 'text-teal-700 dark:text-teal-400' : 'text-slate-400'
-                          }
-                        >
-                          {result.mealPay + result.overtimeMealPay > 0
-                            ? `+${vnd(result.mealPay + result.overtimeMealPay)}`
-                            : vnd(0)}
-                        </span>
+                        <PlusMoney value={result.mealPay} />
+                      </Line>
+                      <Line label="Tiền ăn tăng ca" note={overtimeMealNote(result, config)}>
+                        <PlusMoney value={result.overtimeMealPay} />
                       </Line>
                       {/* Bảo hiểm bằng 0 thì bỏ dòng này (ô nhập bên dưới vẫn còn để đặt lại) */}
                       {result.insurance > 0 && (
@@ -928,9 +941,10 @@ export default function PayrollPage() {
                     </span>
                   </Line>
                   <Line label="Tiền ăn">
-                    <span className="text-teal-700 dark:text-teal-400">
-                      {totals.mealPay + totals.overtimeMealPay > 0 ? `+${vnd(totals.mealPay + totals.overtimeMealPay)}` : vnd(0)}
-                    </span>
+                    <PlusMoney value={totals.mealPay} />
+                  </Line>
+                  <Line label="Tiền ăn tăng ca">
+                    <PlusMoney value={totals.overtimeMealPay} />
                   </Line>
                   <Line label="Bảo hiểm">
                     <span className="text-red-600 dark:text-red-400">

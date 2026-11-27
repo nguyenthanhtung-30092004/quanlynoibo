@@ -43,6 +43,7 @@ const STAT_COLS: Record<number, string> = {
   7: 'lg:grid-cols-4',
   8: 'lg:grid-cols-4',
   9: 'lg:grid-cols-5',
+  10: 'lg:grid-cols-5',
 };
 
 interface PayrollDetailModalProps {
@@ -159,7 +160,7 @@ export function PayrollDetailModal({
         className={`mb-4 grid grid-cols-2 gap-2.5 ${
           STAT_COLS[
             4 +
-              Number(config.mealPerMonth > 0) +
+              2 * Number(config.mealPerMonth > 0) +
               Number(result.insurance > 0) +
               Number(result.advance > 0) +
               Number(result.allowanceTotal > 0) +
@@ -180,16 +181,26 @@ export function PayrollDetailModal({
           note={`${hoursText(result.overtimeHours)} × ${money(config.overtimePerHour)}đ`}
           tone="teal"
         />
-        {/* Tiền ăn theo công + tiền ăn tăng ca (cứ đủ 3 giờ tăng ca = 1 công ngày ăn) */}
+        {/* Tiền ăn theo công và tiền ăn tăng ca (cứ đủ 3 giờ tăng ca = 1 công ngày ăn): hai ô riêng */}
         {config.mealPerMonth > 0 && (
-          <Stat
-            label="Tiền ăn"
-            value={`+${money(result.mealPay + result.overtimeMealPay)}đ`}
-            note={`${money(result.mealPerDay)}đ × ${result.workDays} công${
-              result.overtimeMealDays > 0 ? ` + ${result.overtimeMealDays} công ăn tăng ca` : ''
-            }`}
-            tone="teal"
-          />
+          <>
+            <Stat
+              label="Tiền ăn"
+              value={`+${money(result.mealPay)}đ`}
+              note={`${money(result.mealPerDay)}đ × ${result.workDays} công`}
+              tone="teal"
+            />
+            <Stat
+              label="Tiền ăn tăng ca"
+              value={`+${money(result.overtimeMealPay)}đ`}
+              note={
+                result.overtimeMealDays > 0
+                  ? `${hoursText(result.overtimeHours)} = ${result.overtimeMealDays} công ăn`
+                  : 'chưa đủ 3 giờ tăng ca'
+              }
+              tone="teal"
+            />
+          </>
         )}
         <Stat
           label="Vào muộn"
