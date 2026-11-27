@@ -162,15 +162,15 @@ export default function MyPayrollPage() {
                 tone="plus"
               />
             )}
+            {result.allowances.map((a) => (
+              <Line key={a.key} label={`Phụ cấp ${a.label.toLowerCase()}`} value={`+${vnd(a.amount)}`} tone="plus" />
+            ))}
             <Line
               label="Trừ vào muộn"
               note={result.lateMinutes > 0 ? `Muộn ${result.lateMinutes} phút` : 'Không đi muộn'}
               value={result.latePenalty > 0 ? `−${vnd(result.latePenalty)}` : vnd(0)}
               tone={result.latePenalty > 0 ? 'minus' : undefined}
             />
-            {result.allowances.map((a) => (
-              <Line key={a.key} label={`Phụ cấp ${a.label.toLowerCase()}`} value={`+${vnd(a.amount)}`} tone="plus" />
-            ))}
             {/* Mỗi khoản trừ do lỗi một dòng, kèm lý do để nhân viên biết vì sao bị trừ */}
             {result.deductions.map((d, i) => (
               <Line key={i} label="Trừ do lỗi" note={d.reason || undefined} value={`−${vnd(d.amount)}`} tone="minus" />

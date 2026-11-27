@@ -202,6 +202,14 @@ export function PayrollDetailModal({
             />
           </>
         )}
+        {result.allowanceTotal > 0 && (
+          <Stat
+            label="Phụ cấp"
+            value={`+${money(result.allowanceTotal)}đ`}
+            note={result.allowances.map((a) => a.label).join(', ')}
+            tone="teal"
+          />
+        )}
         <Stat
           label="Vào muộn"
           value={result.latePenalty > 0 ? `−${money(result.latePenalty)}đ` : '0đ'}
@@ -211,14 +219,6 @@ export function PayrollDetailModal({
         {/* Ứng lương bằng 0 (chưa ứng) thì bỏ hẳn ô này */}
         {result.advance > 0 && (
           <Stat label="Ứng lương" value={`−${money(result.advance)}đ`} note="đã ứng trong tháng" tone="red" />
-        )}
-        {result.allowanceTotal > 0 && (
-          <Stat
-            label="Phụ cấp"
-            value={`+${money(result.allowanceTotal)}đ`}
-            note={result.allowances.map((a) => a.label).join(', ')}
-            tone="teal"
-          />
         )}
         {/* Mỗi khoản trừ kèm lý do nằm ở ghi chú của ô */}
         {result.deductionTotal > 0 && (

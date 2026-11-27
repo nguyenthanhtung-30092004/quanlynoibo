@@ -770,20 +770,6 @@ export default function PayrollPage() {
                         <span className="text-teal-700 dark:text-teal-400">{vnd(result.overBonus)}</span>
                       </Line>
                       <Line
-                        label="Trừ vào muộn"
-                        note={
-                          result.lateMinutes > 0
-                            ? `muộn ${result.lateMinutes} phút${
-                                config.latePenaltyPerMinute > 0 ? '' : ' (chưa đặt mức trừ)'
-                              }`
-                            : 'không muộn'
-                        }
-                      >
-                        <span className={result.latePenalty > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}>
-                          {result.latePenalty > 0 ? `−${vnd(result.latePenalty)}` : vnd(0)}
-                        </span>
-                      </Line>
-                      <Line
                         label="Tăng ca"
                         note={
                           result.overtimeHours > 0
@@ -802,6 +788,25 @@ export default function PayrollPage() {
                       </Line>
                       <Line label="Tiền ăn tăng ca" note={overtimeMealNote(result, config)}>
                         <PlusMoney value={result.overtimeMealPay} />
+                      </Line>
+                      {result.allowances.map((a) => (
+                        <Line key={a.key} label={`Phụ cấp ${a.label.toLowerCase()}`}>
+                          <span className="text-teal-700 dark:text-teal-400">+{vnd(a.amount)}</span>
+                        </Line>
+                      ))}
+                      <Line
+                        label="Trừ vào muộn"
+                        note={
+                          result.lateMinutes > 0
+                            ? `muộn ${result.lateMinutes} phút${
+                                config.latePenaltyPerMinute > 0 ? '' : ' (chưa đặt mức trừ)'
+                              }`
+                            : 'không muộn'
+                        }
+                      >
+                        <span className={result.latePenalty > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}>
+                          {result.latePenalty > 0 ? `−${vnd(result.latePenalty)}` : vnd(0)}
+                        </span>
                       </Line>
                       {/* Bảo hiểm bằng 0 thì bỏ dòng này (ô nhập bên dưới vẫn còn để đặt lại) */}
                       {result.insurance > 0 && (
@@ -822,11 +827,6 @@ export default function PayrollPage() {
                           <span className="text-red-600 dark:text-red-400">−{vnd(result.advance)}</span>
                         </Line>
                       )}
-                      {result.allowances.map((a) => (
-                        <Line key={a.key} label={`Phụ cấp ${a.label.toLowerCase()}`}>
-                          <span className="text-teal-700 dark:text-teal-400">+{vnd(a.amount)}</span>
-                        </Line>
-                      ))}
                       {result.deductions.map((d, i) => (
                         <Line key={i} label="Trừ do lỗi" note={d.reason || 'Chưa ghi lý do'}>
                           <span className="text-red-600 dark:text-red-400">−{vnd(d.amount)}</span>
@@ -927,11 +927,6 @@ export default function PayrollPage() {
                   <Line label="Thưởng ngày">{vnd(totals.dailyBonus)}</Line>
                   <Line label="Thưởng tháng">{vnd(totals.monthlyBonus)}</Line>
                   <Line label="Vượt mốc">{vnd(totals.overBonus)}</Line>
-                  <Line label="Trừ vào muộn">
-                    <span className="text-red-600 dark:text-red-400">
-                      {totals.latePenalty > 0 ? `−${vnd(totals.latePenalty)}` : vnd(0)}
-                    </span>
-                  </Line>
                   <Line label="Tăng ca">
                     <span className="text-teal-700 dark:text-teal-400">
                       {totals.overtimePay > 0 ? `+${vnd(totals.overtimePay)}` : vnd(0)}
@@ -943,6 +938,16 @@ export default function PayrollPage() {
                   <Line label="Tiền ăn tăng ca">
                     <PlusMoney value={totals.overtimeMealPay} />
                   </Line>
+                  <Line label="Phụ cấp">
+                    <span className="text-teal-700 dark:text-teal-400">
+                      {totals.allowanceTotal > 0 ? `+${vnd(totals.allowanceTotal)}` : vnd(0)}
+                    </span>
+                  </Line>
+                  <Line label="Trừ vào muộn">
+                    <span className="text-red-600 dark:text-red-400">
+                      {totals.latePenalty > 0 ? `−${vnd(totals.latePenalty)}` : vnd(0)}
+                    </span>
+                  </Line>
                   <Line label="Bảo hiểm">
                     <span className="text-red-600 dark:text-red-400">
                       {totals.insurance > 0 ? `−${vnd(totals.insurance)}` : vnd(0)}
@@ -951,11 +956,6 @@ export default function PayrollPage() {
                   <Line label="Ứng lương">
                     <span className="text-red-600 dark:text-red-400">
                       {totals.advance > 0 ? `−${vnd(totals.advance)}` : vnd(0)}
-                    </span>
-                  </Line>
-                  <Line label="Phụ cấp">
-                    <span className="text-teal-700 dark:text-teal-400">
-                      {totals.allowanceTotal > 0 ? `+${vnd(totals.allowanceTotal)}` : vnd(0)}
                     </span>
                   </Line>
                   <Line label="Trừ do lỗi">
