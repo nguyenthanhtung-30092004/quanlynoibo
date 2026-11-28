@@ -216,34 +216,44 @@ export default function PayrollPage() {
   );
   const dirty = !!data && !!config && JSON.stringify({ config, entries }) !== baseline;
 
+  /** Lương một nhân viên theo công thức + phần nhập tay cho trước; công, muộn, tăng ca lấy từ chấm công */
+  const payrollOf = (
+    s: NonNullable<typeof data>['staff'][number],
+    cfg: PayrollConfig,
+    entry: PayrollEntry,
+    daysInMonth: number,
+  ) =>
+    computePayroll({
+      config: cfg,
+      daysInMonth,
+      daily: s.daily,
+      // Công thực tế luôn lấy từ chấm công (máy chấm công), không nhập tay
+      entry: { ...entry, workDays: att ? (congById.get(s.id) ?? 0) : null },
+      lateMinutes: lateById.get(s.id) ?? 0,
+      overtimeHours: overtimeById.get(s.id) ?? 0,
+    });
+
+  // Thứ tự dòng: tổng lương cao nhất lên đầu, tính theo số ĐÃ LƯU (không theo số đang sửa dở),
+  // nên đang nhập ứng lương / khoản trừ thì dòng đứng yên; bấm Lưu (hoặc mở lại trang) mới xếp lại
+  const savedOrder = useMemo(() => {
+    if (!data) return new Map<number, number>();
+    const ranked = data.staff
+      .map((s) => ({ s, total: payrollOf(s, data.config, s.entry, data.daysInMonth).total }))
+      .sort((a, b) => b.total - a.total || a.s.fullName.localeCompare(b.s.fullName, 'vi'));
+    return new Map(ranked.map((r, i) => [r.s.id, i]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- payrollOf chỉ đọc các giá trị chấm công đã liệt kê
+  }, [data, att, congById, lateById, overtimeById]);
+
   const rows = useMemo(() => {
     if (!data || !config) return [];
     return data.staff
       .map((s) => {
         const entry = entries[s.id] ?? s.entry;
-        // Công thực tế luôn lấy từ chấm công (máy chấm công), không nhập tay
-        const workDays = att ? (congById.get(s.id) ?? 0) : null;
-        const lateMinutes = lateById.get(s.id) ?? 0;
-        const overtimeHours = overtimeById.get(s.id) ?? 0;
-        return {
-          staff: s,
-          entry,
-          result: computePayroll({
-            config,
-            daysInMonth: data.daysInMonth,
-            daily: s.daily,
-            entry: { ...entry, workDays },
-            lateMinutes,
-            overtimeHours,
-          }),
-        };
+        return { staff: s, entry, result: payrollOf(s, config, entry, data.daysInMonth) };
       })
-      // Tổng lương cao nhất lên đầu; bằng nhau thì xếp theo tên
-      .sort(
-        (a, b) =>
-          b.result.total - a.result.total || a.staff.fullName.localeCompare(b.staff.fullName, 'vi'),
-      );
-  }, [data, config, entries, att, congById, lateById, overtimeById]);
+      .sort((a, b) => (savedOrder.get(a.staff.id) ?? 0) - (savedOrder.get(b.staff.id) ?? 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- payrollOf chỉ đọc các giá trị chấm công đã liệt kê
+  }, [data, config, entries, att, congById, lateById, overtimeById, savedOrder]);
 
   // Giữ số thứ tự gốc (theo bảng đầy đủ) để lọc xong STT không bị đánh lại từ 1
   const visibleRows = useMemo(
