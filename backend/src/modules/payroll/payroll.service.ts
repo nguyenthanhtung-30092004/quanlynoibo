@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, Like, Repository } from 'typeorm';
 import { Order } from '../orders/entities/order.entity.js';
 import { AppSetting } from '../settings/entities/app-setting.entity.js';
 import { User, UserRole } from '../users/entities/user.entity.js';
@@ -91,6 +91,7 @@ export class PayrollService {
   async get(month: string, onlyUserId?: number) {
     const config = await this.loadConfig();
     const entries = await this.loadEntries(month, config);
+    const carried = await this.carriedEntries(month, config);
     const [yearStr, monthStr] = month.split('-');
     const daysInMonth = new Date(Date.UTC(Number(yearStr), Number(monthStr), 0)).getUTCDate();
     const from = `${month}-01`;
@@ -136,7 +137,8 @@ export class PayrollService {
       id: u.id,
       fullName: u.fullName,
       isActive: u.isActive,
-      entry: entries[String(u.id)] ?? { ...EMPTY_PAYROLL_ENTRY },
+      // Chưa có phần nhập của tháng này: lấy bậc và phụ cấp của tháng gần nhất đã lưu (các khoản khác để trống)
+      entry: entries[String(u.id)] ?? carried.get(u.id) ?? { ...EMPTY_PAYROLL_ENTRY },
       daily: dailyByStaff.get(u.id) ?? {},
     }));
     staffList.sort((a, b) => {
@@ -187,6 +189,34 @@ export class PayrollService {
     } catch {
       return DEFAULT_PAYROLL_CONFIG;
     }
+  }
+
+  /**
+   * Bậc lương và phụ cấp mang sang từ tháng gần nhất trước `month` có lưu phần nhập của người đó.
+   * Tháng đang xem đã lưu cho người đó thì dùng số của tháng này (bỏ tick ở tháng nào chỉ tháng đó và các tháng
+   * sau chưa lưu đổi theo, các tháng đã lưu trước đó giữ nguyên). Ứng lương, khoản trừ, bảo hiểm không mang sang.
+   */
+  private async carriedEntries(month: string, config: PayrollConfig): Promise<Map<number, PayrollEntry>> {
+    const rows = await this.settings.find({ where: { key: Like('payroll_%') } });
+    const earlier = rows
+      .filter((row) => /^payroll_\d{4}-\d{2}$/.test(row.key) && row.key < entriesKey(month))
+      .sort((a, b) => b.key.localeCompare(a.key));
+    const carried = new Map<number, PayrollEntry>();
+    for (const row of earlier) {
+      let parsed: Record<string, unknown>;
+      try {
+        parsed = JSON.parse(row.value) as Record<string, unknown>;
+      } catch {
+        continue;
+      }
+      for (const [id, raw] of Object.entries(parsed)) {
+        const userId = Number(id);
+        if (!Number.isInteger(userId) || carried.has(userId)) continue;
+        const prev = sanitizeEntry(raw, config.levels.length);
+        carried.set(userId, { ...EMPTY_PAYROLL_ENTRY, level: prev.level, allowances: prev.allowances });
+      }
+    }
+    return carried;
   }
 
   private async loadEntries(month: string, config: PayrollConfig): Promise<Record<string, PayrollEntry>> {
