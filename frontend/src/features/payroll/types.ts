@@ -87,6 +87,12 @@ export interface PayrollData {
   staff: PayrollStaff[];
 }
 
+/** Xếp hạng lương cả phòng cho nhân viên xem: chỉ thứ hạng và tên, server không gửi số tiền */
+export interface PayrollRanking {
+  month: string;
+  staff: Array<{ rank: number; staffId: number; fullName: string; isMe: boolean }>;
+}
+
 export interface SavePayrollInput {
   month: string;
   config: PayrollConfig;

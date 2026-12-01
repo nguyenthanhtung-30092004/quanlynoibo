@@ -4,6 +4,8 @@ import { IsNull, Repository } from 'typeorm';
 import { Order } from '../orders/entities/order.entity.js';
 import { AppSetting } from '../settings/entities/app-setting.entity.js';
 import { User, UserRole } from '../users/entities/user.entity.js';
+import { AttendanceService } from '../attendance/attendance.service.js';
+import { monthLateMinutes, monthOvertimeHours, payrollTotal } from './payroll.calc.js';
 import {
   DEFAULT_PAYROLL_CONFIG,
   EMPTY_PAYROLL_ENTRY,
@@ -32,7 +34,43 @@ export class PayrollService {
     @InjectRepository(AppSetting) private readonly settings: Repository<AppSetting>,
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(Order) private readonly orders: Repository<Order>,
+    private readonly attendance: AttendanceService,
   ) {}
+
+  /**
+   * Xếp hạng lương của tháng cho nhân viên xem: chỉ có thứ hạng và tên, KHÔNG có số tiền.
+   * Tính theo số đã lưu (giống thứ tự bảng lương của Admin); nhân viên đã khóa không xếp hạng.
+   */
+  async ranking(month: string, viewerId: number) {
+    const data = await this.get(month);
+    const att = await this.attendance.month(month, { sub: viewerId, role: UserRole.ADMIN } as never);
+    const attById = new Map(att.staff.map((s) => [s.id, s]));
+    const ranked = data.staff
+      .filter((s) => s.isActive)
+      .map((s) => {
+        const a = attById.get(s.id);
+        const days = a?.days ?? {};
+        return {
+          staffId: s.id,
+          fullName: s.fullName,
+          total: payrollTotal({
+            config: data.config,
+            daysInMonth: data.daysInMonth,
+            dailyCommission: Object.values(s.daily).map((d) => d.commission),
+            entry: s.entry,
+            workDays: Math.min(31, a?.totalCong ?? 0),
+            lateMinutes: monthLateMinutes(days),
+            overtimeHours: monthOvertimeHours(days),
+          }),
+        };
+      })
+      .sort((x, y) => y.total - x.total || x.fullName.localeCompare(y.fullName, 'vi'));
+    // Bỏ hẳn số tiền trước khi trả về
+    return {
+      month,
+      staff: ranked.map((r, i) => ({ rank: i + 1, staffId: r.staffId, fullName: r.fullName, isMe: r.staffId === viewerId })),
+    };
+  }
 
   /**
    * Lương của chính nhân viên đang đăng nhập (chỉ xem). Chỉ trả đúng một người; bảng bậc lương cũng chỉ

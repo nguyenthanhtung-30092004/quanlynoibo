@@ -25,6 +25,17 @@ export class PayrollController {
     };
   }
 
+  /** Xếp hạng lương cả phòng: chỉ thứ hạng và tên, không có số tiền (nhân viên và Admin đều xem được) */
+  @Get('ranking')
+  @Roles(UserRole.STAFF, UserRole.ADMIN)
+  async ranking(@Query() query: PayrollQueryDto, @CurrentUser() user: JwtPayload) {
+    return {
+      statusCode: HttpStatus.OK,
+      message: 'Lấy xếp hạng lương thành công',
+      data: await this.payrollService.ranking(query.month, user.sub),
+    };
+  }
+
   @Get()
   async get(@Query() query: PayrollQueryDto) {
     return {

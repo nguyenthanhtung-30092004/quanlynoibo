@@ -7,7 +7,8 @@ import { monthLabel, shiftMonth } from '@/lib/month';
 import { getVnToday } from '@/lib/time';
 import { useAttendanceMonth } from '@/features/attendance/hooks';
 import { computePayroll, monthLateMinutes, monthOvertimeHours } from '@/features/payroll/calc';
-import { useMyPayroll } from '@/features/payroll/hooks';
+import { useMyPayroll, usePayrollRanking } from '@/features/payroll/hooks';
+import { RankingCard } from '@/features/payroll/RankingCard';
 import { money } from '@/features/xvip/data';
 import { Card, PageTitle } from '@/features/xvip/ui';
 
@@ -38,6 +39,8 @@ export default function MyPayrollPage() {
   const { data, isLoading, isError, error, refetch } = useMyPayroll(month);
   // Chấm công của chính mình (server đã lọc theo người đăng nhập): lấy công, phút muộn, giờ tăng ca
   const { data: att } = useAttendanceMonth(month);
+  // Xếp hạng lương cả phòng: chỉ thứ hạng và tên, không có số tiền
+  const { data: ranking, isLoading: rankingLoading } = usePayrollRanking(month);
 
   const me = data?.staff[0];
   const result = useMemo(() => {
@@ -193,6 +196,8 @@ export default function MyPayrollPage() {
               value={`${num(result.workDays)} / ${result.standardDays}`}
             />
           </Card>
+
+          <RankingCard ranking={ranking} loading={rankingLoading} />
         </>
       )}
     </>

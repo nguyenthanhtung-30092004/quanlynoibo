@@ -22,6 +22,13 @@ export function useSavePayroll() {
   });
 }
 
+export function usePayrollRanking(month: string) {
+  return useQuery({
+    queryKey: ['payroll', 'ranking', month],
+    queryFn: ({ signal }) => payrollApi.ranking(month, signal),
+  });
+}
+
 export function useMyPayroll(month: string) {
   return useQuery({
     queryKey: ['payroll', 'me', month],

@@ -56,7 +56,7 @@ function fakeSettings() {
 describe('PayrollService.save: chốt bảo hiểm theo tháng', () => {
   const newService = () => {
     const settings = fakeSettings();
-    const service = new PayrollService(settings as never, {} as never, {} as never);
+    const service = new PayrollService(settings as never, {} as never, {} as never, {} as never);
     vi.spyOn(service, 'get').mockResolvedValue({} as never);
     return { service, settings };
   };
