@@ -60,8 +60,11 @@ export function payrollTotal(input: {
   workDays: number;
   lateMinutes: number;
   overtimeHours: number;
+  /** Bỏ qua mọi khoản trừ (vào muộn, bảo hiểm, ứng lương, lỗi): dùng cho bảng xếp hạng */
+  ignoreDeductions?: boolean;
 }): number {
   const { config, entry } = input;
+  const keep = input.ignoreDeductions ? 0 : 1;
   const std = standardDays(input.daysInMonth, config.standardDaysOffset);
   const lateMinutes = Math.max(0, Math.round(input.lateMinutes));
   const overtimeHours = Math.max(0, input.overtimeHours);
@@ -94,15 +97,12 @@ export function payrollTotal(input: {
     baseSalary +
     dailyBonusTotal +
     monthlyBonus +
-    overBonus -
-    latePenalty +
+    overBonus +
     overtimePay +
     mealPay +
     overtimeMealPay +
-    allowanceTotal -
-    insurance -
-    advance -
-    deductionTotal +
-    entry.adjustment
+    allowanceTotal +
+    entry.adjustment -
+    keep * (latePenalty + insurance + advance + deductionTotal)
   );
 }

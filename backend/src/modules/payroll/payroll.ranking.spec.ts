@@ -49,6 +49,16 @@ describe('payrollTotal (khớp computePayroll ở frontend)', () => {
     expect(t).toBe(4_200_000 + 1_000_000 - 500_000 - 1_000_000 - 200_000);
   });
 
+  it('ignoreDeductions: bỏ vào muộn, bảo hiểm, ứng lương, lỗi; vẫn cộng phụ cấp', () => {
+    const t = total({
+      config: { ...config, latePenaltyPerMinute: 1_000, allowances: { manager: 1_000_000, training: 0, posting: 0 } },
+      lateMinutes: 20,
+      entry: entry({ insurance: 500_000, advance: 1_000_000, allowances: ['manager'], deductions: [{ amount: 200_000, reason: '' }] }),
+      ignoreDeductions: true,
+    });
+    expect(t).toBe(4_200_000 + 1_000_000);
+  });
+
   it('phút muộn: bỏ ngày muộn từ 30 phút (đã trừ nửa công) và ngày Admin chỉnh tay', () => {
     expect(
       monthLateMinutes({
@@ -99,5 +109,17 @@ describe('PayrollService.ranking', () => {
     const r = await build().ranking('2026-11', 1);
     expect(JSON.stringify(r)).not.toMatch(/total|salary|amount|commission/i);
     for (const s of r.staff) expect(Object.keys(s).sort()).toEqual(['fullName', 'isMe', 'rank', 'staffId']);
+  });
+
+  it('ứng lương nhiều không làm tụt hạng', async () => {
+    const service = build();
+    const base = service.get.bind(service);
+    service.get = async (m: string) => {
+      const d = (await base(m)) as unknown as { staff: { id: number; entry: PayrollEntry }[] };
+      d.staff.find((s) => s.id === 2)!.entry = entry({ advance: 4_000_000 });
+      return d as never;
+    };
+    const r = await service.ranking('2026-11', 1);
+    expect(r.staff[0].staffId).toBe(2);
   });
 });

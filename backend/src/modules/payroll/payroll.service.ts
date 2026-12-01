@@ -61,6 +61,7 @@ export class PayrollService {
             workDays: Math.min(31, a?.totalCong ?? 0),
             lateMinutes: monthLateMinutes(days),
             overtimeHours: monthOvertimeHours(days),
+            ignoreDeductions: true,
           }),
         };
       })
