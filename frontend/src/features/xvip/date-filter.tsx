@@ -37,7 +37,7 @@ export function rangeParams(range: DateRange, basis: DateBasis) {
 }
 
 type PresetKey =
-  'today' | 'yesterday' | '7d' | '30d' | 'month' | 'year' | 'custom';
+  'today' | 'yesterday' | 'lastMonth' | '30d' | 'month' | 'year' | 'custom';
 
 interface DateFilterValue {
   range: DateRange;
@@ -67,8 +67,11 @@ function presetRange(key: Exclude<PresetKey, 'custom'>): DateRange {
       const y = shiftDay(today, -1);
       return { from: y, to: y };
     }
-    case '7d':
-      return { from: shiftDay(today, -6), to: today };
+    case 'lastMonth': {
+      // Ngày đầu tháng này lùi 1 ngày là ngày cuối tháng trước
+      const end = shiftDay(`${today.slice(0, 7)}-01`, -1);
+      return { from: `${end.slice(0, 7)}-01`, to: end };
+    }
     case '30d':
       return { from: shiftDay(today, -29), to: today };
     case 'month':
@@ -85,7 +88,7 @@ function presetRange(key: Exclude<PresetKey, 'custom'>): DateRange {
 const PRESETS: Array<{ key: Exclude<PresetKey, 'custom'>; label: string }> = [
   { key: 'today', label: 'Hôm nay' },
   { key: 'yesterday', label: 'Hôm qua' },
-  { key: '7d', label: '7 ngày qua' },
+  { key: 'lastMonth', label: 'Tháng trước' },
   { key: '30d', label: '30 ngày qua' },
   { key: 'month', label: 'Tháng này' },
   { key: 'year', label: 'Năm nay' },

@@ -142,7 +142,15 @@ export const ordersApi = {
     api<ApiResponse<Kpi>>('orders/kpi', { query: kpiQuery(date, range) }).then((res) => res.data),
 
   kpiFilterOptions: (range?: KpiRange) =>
-    api<ApiResponse<{ staffIds: number[]; routeIds: number[]; partners: string[] }>>('orders/kpi/filter-options', {
+    api<
+      ApiResponse<{
+        staffIds: number[];
+        routeIds: number[];
+        partners: string[];
+        /** Tuyến có đơn của từng đối tác, khóa là tên đối tác chữ thường ('xvip' = đơn không ghi đối tác) */
+        routesByPartner?: Record<string, number[]>;
+      }>
+    >('orders/kpi/filter-options', {
       query: kpiQuery(undefined, range),
     }).then((res) => res.data),
 

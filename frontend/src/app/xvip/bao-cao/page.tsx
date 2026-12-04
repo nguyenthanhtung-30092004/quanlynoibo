@@ -39,7 +39,7 @@ import {
   ThValueList,
   ThStaff,
 } from '@/features/xvip/OrderColumnFilters';
-import { formatDateVN, formatDateTimeShort, formatOrderCode } from '@/lib/format';
+import { formatDateVN, formatDateTimeShort, formatOrderCode, formatTimeVN } from '@/lib/format';
 import { MultiCheckSelect } from '@/features/xvip/MultiCheckSelect';
 import { OptionFilterInput } from '@/features/xvip/OptionFilterInput';
 import {
@@ -128,11 +128,6 @@ export default function StaffReportPage() {
     { ...dates, staffId: staffSelected ? Number(staffFilter) : undefined },
   );
   const activeStaffIds = staffOptions?.staffIds;
-  const routeOptions = useMemo(() => {
-    if (!staffOptions) return routeList;
-    const ids = new Set(staffOptions.routeIds);
-    return routeList.filter((r) => ids.has(r.id));
-  }, [staffOptions, routeList]);
   const partnerOptions = useMemo(() => {
     if (!staffOptions) return partnerList;
     const names = new Set(staffOptions.partners.map((p) => p.toLowerCase()));
@@ -159,6 +154,28 @@ export default function StaffReportPage() {
   const effectivePartners = useMemo(() => {
     return Array.from(new Set([...partnerNames, ...colPartners]));
   }, [partnerNames, colPartners]);
+
+  // Ô tuyến chỉ gợi ý tuyến có đơn theo ngày / nhân viên đang lọc;
+  // đã chọn đối tác thì chỉ còn các tuyến có đơn của (các) đối tác đó
+  const routeOptions = useMemo(() => {
+    if (!staffOptions) return routeList;
+    let ids = new Set(staffOptions.routeIds);
+    const byPartner = staffOptions.routesByPartner;
+    if (byPartner && effectivePartners.length > 0) {
+      ids = new Set(effectivePartners.flatMap((name) => byPartner[name.trim().toLowerCase()] ?? []));
+    }
+    return routeList.filter((r) => ids.has(r.id));
+  }, [staffOptions, routeList, effectivePartners]);
+
+  // Đổi đối tác mà tuyến đang chọn không thuộc đối tác đó thì bỏ chọn tuyến đó
+  useEffect(() => {
+    if (!staffOptions) return;
+    const ok = new Set(routeOptions.map((r) => r.id));
+    setRouteIds((prev) => {
+      const next = prev.filter((id) => ok.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [staffOptions, routeOptions]);
 
   const colStaffIds = useMemo(() => {
     const list = [...(colFilters.staffIds ?? [])];
@@ -1008,6 +1025,10 @@ export default function StaffReportPage() {
                     </td>
                     <td className={`${TD} text-slate-700 dark:text-slate-300 tnum`}>
                       {formatDateVN(t.entryDate)}
+                      {/* Giờ tạo vé (chỉ hiển thị, file Excel không thêm giờ) */}
+                      <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500">
+                        {formatTimeVN(t.createdAt)}
+                      </span>
                     </td>
                     <td className={`${TD} text-slate-800 dark:text-slate-300 font-semibold`}>
                       {t.staff?.fullName || 'NV'}

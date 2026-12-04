@@ -592,10 +592,20 @@ export class OrdersReportService {
       actor.role === UserRole.ADMIN && query.staffId !== undefined
         ? rows.filter((r) => Number(r.staffId) === query.staffId)
         : rows;
+    // Tuyến có đơn của từng đối tác (khóa chữ thường; đơn không ghi đối tác là XVIP),
+    // để chọn đối tác thì ô tuyến chỉ còn các tuyến của đối tác đó
+    const routesByPartner: Record<string, number[]> = {};
+    for (const r of ofStaff) {
+      const key = (r.partner ?? 'XVIP').trim().toLowerCase();
+      const list = (routesByPartner[key] ??= []);
+      const id = Number(r.routeId);
+      if (!list.includes(id)) list.push(id);
+    }
     return {
       staffIds: [...new Set(rows.map((r) => Number(r.staffId)))],
       routeIds: [...new Set(ofStaff.map((r) => Number(r.routeId)))],
       partners: [...new Set(ofStaff.map((r) => r.partner).filter((p): p is string => !!p))],
+      routesByPartner,
     };
   }
 

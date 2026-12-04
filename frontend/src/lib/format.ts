@@ -31,3 +31,13 @@ export function formatDateTimeShort(iso: string): string {
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   return `${get('hour')}:${get('minute')} - ${get('day')}/${get('month')}`;
 }
+
+/** ISO datetime -> 'HH:mm' theo giờ Việt Nam */
+export function formatTimeVN(iso: string): string {
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(iso));
+}
