@@ -115,27 +115,31 @@ function AllowanceChips({
   );
 }
 
-/** Nút mở cửa sổ khoản trừ do lỗi: hiện tổng đã trừ và số khoản */
+/** Nút mở cửa sổ khoản trừ do lỗi (hoặc khoản cộng thêm): hiện tổng và số khoản */
 function DeductionButton({
   total,
   count,
   name,
+  addition = false,
   onClick,
 }: {
   total: number;
   count: number;
   name: string;
+  /** true = khoản cộng thêm (dấu +, màu xanh) */
+  addition?: boolean;
   onClick: () => void;
 }) {
+  const tone = addition ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400';
   return (
     <button
       type="button"
-      aria-label={`Khoản trừ do lỗi của ${name}`}
+      aria-label={`${addition ? 'Khoản cộng thêm' : 'Khoản trừ do lỗi'} của ${name}`}
       onClick={onClick}
       className="btn-3d btn-3d-white !h-9 !w-28 !px-2 !py-1 text-sm"
     >
-      <span className={`tnum font-bold ${total > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500'}`}>
-        {total > 0 ? `−${money(total)}` : 'Thêm'}
+      <span className={`tnum font-bold ${total > 0 ? tone : 'text-slate-500'}`}>
+        {total > 0 ? `${addition ? '+' : '−'}${money(total)}` : 'Thêm'}
       </span>
       {count > 0 && <span className="block text-[10px] font-normal text-slate-400">{count} khoản</span>}
     </button>
@@ -163,6 +167,8 @@ export default function PayrollPage() {
   const [detailId, setDetailId] = useState<number | null>(null);
   // Nhân viên đang mở cửa sổ khoản trừ do lỗi (null = đóng)
   const [deductionsId, setDeductionsId] = useState<number | null>(null);
+  // Nhân viên đang mở cửa sổ khoản cộng thêm (null = đóng)
+  const [additionsId, setAdditionsId] = useState<number | null>(null);
   // Ô tìm nhân viên theo tên: chỉ lọc phần hiển thị, tổng tiền vẫn tính trên mọi nhân viên
   const [search, setSearch] = useState('');
 
@@ -291,6 +297,7 @@ export default function PayrollPage() {
       advance: rows.reduce((sum, r) => sum + r.result.advance, 0),
       deductionTotal: rows.reduce((sum, r) => sum + r.result.deductionTotal + r.result.holidayPenaltyTotal, 0),
       allowanceTotal: rows.reduce((sum, r) => sum + r.result.allowanceTotal, 0),
+      additionTotal: rows.reduce((sum, r) => sum + r.result.additionTotal, 0),
       adjustment: rows.reduce((sum, r) => sum + r.result.adjustment, 0),
       total: rows.reduce((sum, r) => sum + r.result.total, 0),
     }),
@@ -299,6 +306,7 @@ export default function PayrollPage() {
 
   const detailRow = detailId === null ? null : (rows.find((r) => r.staff.id === detailId) ?? null);
   const deductionsRow = deductionsId === null ? null : (rows.find((r) => r.staff.id === deductionsId) ?? null);
+  const additionsRow = additionsId === null ? null : (rows.find((r) => r.staff.id === additionsId) ?? null);
 
   const std = data && config ? standardDays(data.daysInMonth, config.standardDaysOffset) : 0;
 
@@ -315,6 +323,7 @@ export default function PayrollPage() {
     setMonth(next);
     setDetailId(null);
     setDeductionsId(null);
+    setAdditionsId(null);
   };
 
   const save = async () => {
@@ -470,6 +479,10 @@ export default function PayrollPage() {
                   Trừ do lỗi
                   <span className="block text-[10px] font-normal normal-case text-slate-400">Kèm lý do</span>
                 </th>
+                <th className={`${TH} text-right`}>
+                  Cộng thêm
+                  <span className="block text-[10px] font-normal normal-case text-slate-400">Kèm lý do</span>
+                </th>
                 <th className={TH}>Ghi chú</th>
                 <th className={`${TH} text-right`}>Tổng lương</th>
               </tr>
@@ -477,13 +490,13 @@ export default function PayrollPage() {
             <tbody>
               {isLoading || !config ? (
                 <tr>
-                  <td colSpan={16} className="p-8 text-center text-sm font-bold text-blue-600 dark:text-blue-400 animate-pulse">
+                  <td colSpan={19} className="p-8 text-center text-sm font-bold text-blue-600 dark:text-blue-400 animate-pulse">
                     Đang tải bảng lương...
                   </td>
                 </tr>
               ) : visibleRows.length === 0 ? (
                 <tr>
-                  <td colSpan={16} className="p-8 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
+                  <td colSpan={19} className="p-8 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
                     {rows.length === 0 ? 'Chưa có nhân viên nào.' : `Không tìm thấy nhân viên "${search.trim()}".`}
                   </td>
                 </tr>
@@ -650,6 +663,15 @@ export default function PayrollPage() {
                           </span>
                         )}
                       </td>
+                      <td className={`${TD} text-right`} onClick={(e) => e.stopPropagation()}>
+                        <DeductionButton
+                          addition
+                          total={result.additionTotal}
+                          count={result.additions.length}
+                          name={staff.fullName}
+                          onClick={() => setAdditionsId(staff.id)}
+                        />
+                      </td>
                       <td className={TD} onClick={(e) => e.stopPropagation()}>
                         <input
                           className="input-3d !h-9 !w-40 !py-1 !px-2 text-sm"
@@ -701,6 +723,9 @@ export default function PayrollPage() {
                   </td>
                   <td className={`${TD} text-right tnum font-black text-red-600 dark:text-red-400`}>
                     {totals.deductionTotal > 0 ? `−${vnd(totals.deductionTotal)}` : vnd(0)}
+                  </td>
+                  <td className={`${TD} text-right tnum font-black`}>
+                    <PlusMoney value={totals.additionTotal} />
                   </td>
                   <td className={TD} />
                   <td className={`${TD} text-right tnum text-base font-black text-emerald-700 dark:text-emerald-400`}>
@@ -823,6 +848,11 @@ export default function PayrollPage() {
                           <span className="text-teal-700 dark:text-teal-400">+{vnd(a.amount)}</span>
                         </Line>
                       ))}
+                      {result.additions.map((d, i) => (
+                        <Line key={i} label="Cộng thêm" note={d.reason || 'Chưa ghi lý do'}>
+                          <span className="text-teal-700 dark:text-teal-400">+{vnd(d.amount)}</span>
+                        </Line>
+                      ))}
                       <Line
                         label="Trừ vào muộn"
                         note={
@@ -938,6 +968,25 @@ export default function PayrollPage() {
                             : 'Thêm khoản trừ'}
                         </button>
                       </div>
+                      <div className="col-span-2 min-w-0">
+                        <span className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Cộng thêm
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAdditionsId(staff.id)}
+                          aria-label={`Khoản cộng thêm của ${staff.fullName}`}
+                          className="btn-3d btn-3d-white !h-11 !w-full !px-2 !text-base"
+                        >
+                          {result.additionTotal > 0 ? (
+                            <span className="text-emerald-600 dark:text-emerald-400">
+                              +{money(result.additionTotal)} ({result.additions.length})
+                            </span>
+                          ) : (
+                            'Thêm khoản cộng'
+                          )}
+                        </button>
+                      </div>
                       <label className="col-span-2 block min-w-0">
                         <span className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Ghi chú</span>
                         <input
@@ -980,6 +1029,9 @@ export default function PayrollPage() {
                     <span className="text-teal-700 dark:text-teal-400">
                       {totals.allowanceTotal > 0 ? `+${vnd(totals.allowanceTotal)}` : vnd(0)}
                     </span>
+                  </Line>
+                  <Line label="Cộng thêm">
+                    <PlusMoney value={totals.additionTotal} />
                   </Line>
                   <Line label="Trừ vào muộn">
                     <span className="text-red-600 dark:text-red-400">
@@ -1036,6 +1088,17 @@ export default function PayrollPage() {
         />
       )}
 
+      {additionsRow && (
+        <DeductionsModal
+          kind="addition"
+          staffName={additionsRow.staff.fullName}
+          month={month}
+          deductions={additionsRow.entry.additions ?? []}
+          onChange={(additions) => patchEntry(additionsRow.staff.id, { additions })}
+          onClose={() => setAdditionsId(null)}
+        />
+      )}
+
       {/* Công thức điền tay */}
       <Card
         className="mt-5"
@@ -1057,7 +1120,7 @@ export default function PayrollPage() {
             <>
               <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-900 dark:bg-emerald-950/30">
                 <div className="font-black text-emerald-900 dark:text-emerald-200">
-                  Tổng lương = Lương cứng (1·2·3) + Thưởng ngày (4) + Thưởng tháng (5) + Thưởng vượt mốc (6) − Trừ vào muộn (7) + Tiền tăng ca (8) + Tiền ăn và tiền ăn tăng ca (11) + Phụ cấp trưởng phòng / đào tạo / đăng bài (10) − Bảo hiểm (9) − Ứng lương (nhập từng tháng) − Trừ do lỗi (nhập từng tháng)
+                  Tổng lương = Lương cứng (1·2·3) + Thưởng ngày (4) + Thưởng tháng (5) + Thưởng vượt mốc (6) − Trừ vào muộn (7) + Tiền tăng ca (8) + Tiền ăn và tiền ăn tăng ca (11) + Phụ cấp trưởng phòng / đào tạo / đăng bài (10) + Cộng thêm (nhập từng tháng) − Bảo hiểm (9) − Ứng lương (nhập từng tháng) − Trừ do lỗi (nhập từng tháng)
                 </div>
                 <p className="mt-1 text-xs text-emerald-800/80 dark:text-emerald-300/80">
                   &ldquo;Doanh số&rdquo; ở đây chính là hoa hồng được tổng hợp theo ngày vào sổ (ngày tạo vé), không tính theo ngày khách khởi hành. Công thức dùng chung cho mọi tháng; sửa số nào, bảng lương

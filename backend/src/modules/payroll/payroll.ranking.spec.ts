@@ -59,6 +59,12 @@ describe('payrollTotal (khớp computePayroll ở frontend)', () => {
     expect(t).toBe(4_200_000 + 1_000_000);
   });
 
+  it('khoản cộng: cộng vào tổng, vẫn tính khi bỏ qua khoản trừ (xếp hạng)', () => {
+    const e = entry({ additions: [{ amount: 300_000, reason: 'Thưởng' }, { amount: 0, reason: '' }] });
+    expect(total({ entry: e })).toBe(total() + 300_000);
+    expect(total({ entry: e, ignoreDeductions: true })).toBe(total({ ignoreDeductions: true }) + 300_000);
+  });
+
   it('ngày đặc biệt: công thêm nhân lương cứng, giờ thêm nhân tiền tăng ca, không đụng tiền ăn; phạt là khoản trừ', () => {
     const c = { ...config, overtimePerHour: 20_000, mealPerMonth: 600_000 };
     const plain = total({ config: c, workDays: 25, overtimeHours: 3 });

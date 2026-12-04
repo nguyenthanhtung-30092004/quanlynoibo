@@ -167,6 +167,31 @@ describe('khoản trừ do lỗi', () => {
   });
 });
 
+describe('khoản cộng thêm', () => {
+  it('cộng tổng các khoản vào tổng lương, giữ lý do; khoản 0 hoặc âm bị bỏ', () => {
+    const additions = [
+      { amount: 300_000, reason: 'Thưởng nóng' },
+      { amount: 0, reason: 'chưa nhập' },
+      { amount: -50_000, reason: 'nhập nhầm' },
+    ];
+    const r = computePayroll({ config, daysInMonth: 31, daily: {}, entry: entry({ additions }) });
+    expect(r.additionTotal).toBe(300_000);
+    expect(r.additions).toEqual([{ amount: 300_000, reason: 'Thưởng nóng' }]);
+    expect(r.total).toBe(4_200_000 + 300_000);
+  });
+
+  it('bản lưu cũ chưa có khoản cộng thì coi như không có; có cả cộng lẫn trừ thì tính cả hai', () => {
+    expect(computePayroll({ config, daysInMonth: 31, daily: {}, entry: entry({ additions: undefined }) }).total).toBe(4_200_000);
+    const r = computePayroll({
+      config,
+      daysInMonth: 31,
+      daily: {},
+      entry: entry({ additions: [{ amount: 500_000, reason: '' }], deductions: [{ amount: 200_000, reason: '' }] }),
+    });
+    expect(r.total).toBe(4_200_000 + 500_000 - 200_000);
+  });
+});
+
 describe('ứng lương', () => {
   it('trừ vào tổng lương', () => {
     const r = computePayroll({ config, daysInMonth: 31, daily: {}, entry: entry({ advance: 1_000_000 }) });

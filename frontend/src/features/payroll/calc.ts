@@ -61,6 +61,9 @@ export interface PayrollResult {
   deductions: PayrollDeduction[];
   /** Tổng các khoản trừ do lỗi */
   deductionTotal: number;
+  /** Các khoản cộng thêm kèm lý do (số dương, đã cộng vào tổng lương) */
+  additions: PayrollDeduction[];
+  additionTotal: number;
   /** Công cộng thêm nhờ hệ số ngày đặc biệt (đã tính vào lương cứng, không tính tiền ăn) */
   holidayCong: number;
   /** Giờ tăng ca cộng thêm nhờ hệ số ngày đặc biệt (đã tính vào tiền tăng ca, không tính tiền ăn tăng ca) */
@@ -234,6 +237,8 @@ export function computePayroll(input: {
   // Khoản trừ do lỗi luôn là số dương; số âm hoặc 0 bị bỏ để không thành cộng tiền
   const deductions = entry.deductions.filter((d) => d.amount > 0);
   const deductionTotal = deductions.reduce((sum, d) => sum + d.amount, 0);
+  const additions = (entry.additions ?? []).filter((d) => d.amount > 0);
+  const additionTotal = additions.reduce((sum, d) => sum + d.amount, 0);
 
   const total =
     baseSalary +
@@ -244,7 +249,8 @@ export function computePayroll(input: {
     overtimePay +
     mealPay +
     overtimeMealPay +
-    allowanceTotal -
+    allowanceTotal +
+    additionTotal -
     insurance -
     advance -
     deductionTotal -
@@ -276,6 +282,8 @@ export function computePayroll(input: {
     allowanceTotal,
     deductions,
     deductionTotal,
+    additions,
+    additionTotal,
     holidayCong,
     holidayOvertimeHours,
     holidayPenalties,

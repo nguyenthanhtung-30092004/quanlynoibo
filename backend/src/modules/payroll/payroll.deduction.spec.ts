@@ -68,3 +68,20 @@ describe('sanitizeConfig: mức phụ cấp', () => {
     expect(sanitizeConfig({ managerAllowance: 1_500_000 }).allowances.manager).toBe(1_500_000);
   });
 });
+
+describe('sanitizeEntry: khoản cộng thêm', () => {
+  it('dữ liệu cũ chưa có trường này coi là không có khoản cộng', () => {
+    expect(sanitizeEntry({}, 4).additions).toEqual([]);
+  });
+
+  it('cùng quy tắc với khoản trừ: bỏ số tiền 0 / âm, lý do có thể trống', () => {
+    const { additions } = sanitizeEntry(
+      { additions: [{ amount: 300_000, reason: 'Thưởng nóng' }, { amount: -5 }, { amount: 50_000 }] },
+      4,
+    );
+    expect(additions).toEqual([
+      { amount: 300_000, reason: 'Thưởng nóng' },
+      { amount: 50_000, reason: '' },
+    ]);
+  });
+});

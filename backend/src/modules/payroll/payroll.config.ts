@@ -78,6 +78,8 @@ export interface PayrollEntry {
   allowances: AllowanceKey[];
   /** Các khoản trừ do mắc lỗi trong tháng, trừ vào tổng lương */
   deductions: PayrollDeduction[];
+  /** Các khoản cộng thêm trong tháng (thưởng nóng...), cộng vào tổng lương; cùng dạng với khoản trừ */
+  additions: PayrollDeduction[];
 }
 
 /** Một người một tháng không có quá chừng này khoản trừ (chặn dữ liệu rác) */
@@ -114,6 +116,7 @@ export const EMPTY_PAYROLL_ENTRY: PayrollEntry = {
   advance: 0,
   allowances: [],
   deductions: [],
+  additions: [],
 };
 
 const MAX_MONEY = 100_000_000_000;
@@ -227,10 +230,11 @@ export function sanitizeEntry(input: unknown, levelCount: number): PayrollEntry 
     advance: num(raw.advance, 0),
     allowances: sanitizeAllowanceKeys(raw.allowances, raw.isManager),
     deductions: sanitizeDeductions(raw.deductions),
+    additions: sanitizeDeductions(raw.additions),
   };
 }
 
-/** Giữ các khoản trừ có số tiền dương; lý do có thể để trống */
+/** Giữ các khoản trừ / khoản cộng có số tiền dương; lý do có thể để trống */
 function sanitizeDeductions(input: unknown): PayrollDeduction[] {
   if (!Array.isArray(input)) return [];
   return input

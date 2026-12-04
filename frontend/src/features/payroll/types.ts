@@ -65,6 +65,8 @@ export interface PayrollEntry {
   allowances: AllowanceKey[];
   /** Các khoản trừ do mắc lỗi trong tháng, trừ vào tổng lương */
   deductions: PayrollDeduction[];
+  /** Các khoản cộng thêm (thưởng nóng...), cộng vào tổng lương; cùng dạng với khoản trừ. Bản lưu cũ có thể thiếu */
+  additions?: PayrollDeduction[];
 }
 
 export interface PayrollDay {

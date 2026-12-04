@@ -35,11 +35,11 @@ describe('mang bậc và phụ cấp sang tháng chưa lưu', () => {
     const service = build({
       'payroll_2026-10': { 1: { level: 1, allowances: ['training'], advance: 500_000 } },
       'payroll_2026-11': {
-        1: { level: 2, allowances: ['manager', 'posting'], advance: 1_000_000, deductions: [{ amount: 50_000, reason: 'x' }] },
+        1: { level: 2, allowances: ['manager', 'posting'], advance: 1_000_000, deductions: [{ amount: 50_000, reason: 'x' }], additions: [{ amount: 200_000, reason: 'y' }] },
       },
     });
     const e = await entryOf(service, '2026-12', 1);
-    expect(e).toMatchObject({ level: 2, allowances: ['manager', 'posting'], advance: 0, deductions: [], insurance: null });
+    expect(e).toMatchObject({ level: 2, allowances: ['manager', 'posting'], advance: 0, deductions: [], additions: [], insurance: null });
   });
 
   it('bỏ tick ở tháng 11 thì tháng 12 (chưa lưu) cũng bỏ, tháng 10 đã lưu giữ nguyên', async () => {

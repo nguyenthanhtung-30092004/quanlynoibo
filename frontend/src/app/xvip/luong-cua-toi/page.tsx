@@ -177,6 +177,10 @@ export default function MyPayrollPage() {
             {result.allowances.map((a) => (
               <Line key={a.key} label={`Phụ cấp ${a.label.toLowerCase()}`} value={`+${vnd(a.amount)}`} tone="plus" />
             ))}
+            {/* Mỗi khoản cộng thêm một dòng, kèm lý do */}
+            {result.additions.map((d, i) => (
+              <Line key={i} label="Cộng thêm" note={d.reason || undefined} value={`+${vnd(d.amount)}`} tone="plus" />
+            ))}
             <Line
               label="Trừ vào muộn"
               note={result.lateMinutes > 0 ? `Muộn ${result.lateMinutes} phút` : 'Không đi muộn'}

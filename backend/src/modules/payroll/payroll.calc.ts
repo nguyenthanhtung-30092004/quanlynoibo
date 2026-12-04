@@ -101,6 +101,8 @@ export function payrollTotal(input: {
   const advance = Math.max(0, entry.advance);
   const allowanceTotal = entry.allowances.reduce((sum, key) => sum + Math.max(0, config.allowances[key] ?? 0), 0);
   const deductionTotal = entry.deductions.filter((d) => d.amount > 0).reduce((sum, d) => sum + d.amount, 0);
+  // Khoản cộng là tiền thật nhận được nên vẫn tính cả khi xếp hạng (bỏ qua khoản trừ)
+  const additionTotal = (entry.additions ?? []).filter((d) => d.amount > 0).reduce((sum, d) => sum + d.amount, 0);
 
   return (
     baseSalary +
@@ -111,6 +113,7 @@ export function payrollTotal(input: {
     mealPay +
     overtimeMealPay +
     allowanceTotal +
+    additionTotal +
     entry.adjustment -
     keep * (latePenalty + insurance + advance + deductionTotal + holidayPenalty)
   );

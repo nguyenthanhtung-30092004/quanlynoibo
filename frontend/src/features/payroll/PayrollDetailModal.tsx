@@ -45,6 +45,7 @@ const STAT_COLS: Record<number, string> = {
   9: 'lg:grid-cols-5',
   10: 'lg:grid-cols-5',
   11: 'lg:grid-cols-6',
+  12: 'lg:grid-cols-6',
 };
 
 interface PayrollDetailModalProps {
@@ -165,6 +166,7 @@ export function PayrollDetailModal({
               Number(result.insurance > 0) +
               Number(result.advance > 0) +
               Number(result.allowanceTotal > 0) +
+              Number(result.additionTotal > 0) +
               Number(result.deductionTotal > 0) +
               Number(result.holidayPenaltyTotal > 0)
           ]
@@ -215,6 +217,15 @@ export function PayrollDetailModal({
             label="Phụ cấp"
             value={`+${money(result.allowanceTotal)}đ`}
             note={result.allowances.map((a) => a.label).join(', ')}
+            tone="teal"
+          />
+        )}
+        {/* Mỗi khoản cộng kèm lý do nằm ở ghi chú của ô */}
+        {result.additionTotal > 0 && (
+          <Stat
+            label="Cộng thêm"
+            value={`+${money(result.additionTotal)}đ`}
+            note={result.additions.map((d) => d.reason || 'chưa ghi lý do').join('; ')}
             tone="teal"
           />
         )}
