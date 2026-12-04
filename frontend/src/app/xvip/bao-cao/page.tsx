@@ -128,12 +128,6 @@ export default function StaffReportPage() {
     { ...dates, staffId: staffSelected ? Number(staffFilter) : undefined },
   );
   const activeStaffIds = staffOptions?.staffIds;
-  const partnerOptions = useMemo(() => {
-    if (!staffOptions) return partnerList;
-    const names = new Set(staffOptions.partners.map((p) => p.toLowerCase()));
-    return partnerList.filter((p) => names.has(p.name.trim().toLowerCase()));
-  }, [staffOptions, partnerList]);
-
   const partnerNames = useMemo(
     () =>
       partnerList.filter((p) => partnerIds.includes(p.id)).map((p) => p.name),
@@ -166,6 +160,23 @@ export default function StaffReportPage() {
     }
     return routeList.filter((r) => ids.has(r.id));
   }, [staffOptions, routeList, effectivePartners]);
+
+  // Ngược lại: đã chọn tuyến thì ô đối tác chỉ còn các đối tác có đơn trên (các) tuyến đó.
+  // Đối tác đang chọn luôn được giữ trong danh sách để còn bỏ tích được.
+  const partnerOptions = useMemo(() => {
+    if (!staffOptions) return partnerList;
+    let names = new Set(staffOptions.partners.map((p) => p.trim().toLowerCase()));
+    const byPartner = staffOptions.routesByPartner;
+    const chosenRoutes = new Set([...routeIds, ...(colFilters.routeIds ?? [])]);
+    if (byPartner && chosenRoutes.size > 0) {
+      names = new Set(
+        Object.entries(byPartner)
+          .filter(([, ids]) => ids.some((id) => chosenRoutes.has(id)))
+          .map(([name]) => name),
+      );
+    }
+    return partnerList.filter((p) => names.has(p.name.trim().toLowerCase()) || partnerIds.includes(p.id));
+  }, [staffOptions, partnerList, routeIds, colFilters.routeIds, partnerIds]);
 
   // Đổi đối tác mà tuyến đang chọn không thuộc đối tác đó thì bỏ chọn tuyến đó
   useEffect(() => {
