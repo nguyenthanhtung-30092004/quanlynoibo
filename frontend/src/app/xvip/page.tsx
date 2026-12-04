@@ -30,6 +30,11 @@ function MessageStat({ label, value, tone }: { label: string; value: number; ton
   );
 }
 
+/** Danh sách nhân viên: doanh số (hoa hồng) cao xếp trước; bằng nhau thì nhiều vé, rồi nhiều đơn */
+function bySales(a: { commission: number; seats: number; total: number }, b: { commission: number; seats: number; total: number }) {
+  return b.commission - a.commission || b.seats - a.seats || b.total - a.total;
+}
+
 /** Chỉ Admin xem tổng quan; nhân viên được chuyển sang trang Quản lý vé */
 export default function OverviewPage() {
   const router = useRouter();
@@ -140,11 +145,11 @@ function OverviewContent() {
             commission: stats?.commission ?? 0,
           };
         })
-        .sort((a, b) => b.seats - a.seats || b.total - a.total || b.commission - a.commission);
+        .sort(bySales);
     }
 
     if (kpiData?.byStaff && kpiData.byStaff.length > 0) {
-      return [...kpiData.byStaff].sort((a, b) => b.seats - a.seats || b.total - a.total || b.commission - a.commission);
+      return [...kpiData.byStaff].sort(bySales);
     }
 
     const staffUsers = usersData?.data?.filter((u) => u.role === 'STAFF') ?? [];
@@ -159,7 +164,7 @@ function OverviewContent() {
           commission: matchOrders.reduce((sum, o) => sum + (o.commission || 0), 0),
         };
       })
-      .sort((a, b) => b.seats - a.seats || b.total - a.total || b.commission - a.commission);
+      .sort(bySales);
   }, [activeStaffList, kpiData, usersData, orders]);
 
   return (
