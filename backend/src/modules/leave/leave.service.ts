@@ -18,6 +18,7 @@ import {
   sanitizeLeaveRules,
   type LeaveConfig,
 } from './leave.logic.js';
+import { parseSpecialDays, sanitizeSpecialDay, SPECIAL_DAYS_KEY, type SpecialDay } from './special-days.js';
 
 const CONFIG_KEY = 'leave_config';
 /** Quy định đăng ký nghỉ Admin tự viết (mảng chuỗi JSON) */
@@ -43,6 +44,8 @@ export interface LeaveDay {
   mine: boolean;
   /** Admin đánh dấu ngày này là ngày nhận lương */
   payday: boolean;
+  /** Ngày đặc biệt (lễ, Tết): hệ số công / tăng ca và tiền phạt nếu nghỉ; null = ngày thường */
+  special: SpecialDay | null;
   /** Ai đã đăng ký nghỉ ngày này (mọi người dùng đều xem được, chỉ Admin mới hủy được) */
   people: Array<{
     /** null với người được hệ thống tự ghi nhận nghỉ đột xuất (không có lượt đăng ký để hủy) */
@@ -98,6 +101,24 @@ export class LeaveService {
     }
   }
 
+  async loadSpecialDays(): Promise<Record<string, SpecialDay>> {
+    const row = await this.settings.findOne({ where: { key: SPECIAL_DAYS_KEY } });
+    return parseSpecialDays(row?.value);
+  }
+
+  /** Admin cài / bỏ ngày đặc biệt (hệ số công, hệ số tăng ca, phạt nếu nghỉ); input rỗng = bỏ */
+  async setSpecialDay(day: string, input: unknown) {
+    if (!isRealDay(day)) {
+      throw new BadRequestException('Ngày không hợp lệ');
+    }
+    const all = await this.loadSpecialDays();
+    const clean = sanitizeSpecialDay(input);
+    if (clean) all[day] = clean;
+    else delete all[day];
+    await this.settings.save(this.settings.create({ key: SPECIAL_DAYS_KEY, value: JSON.stringify(all) }));
+    return { day, special: clean };
+  }
+
   /** Admin lưu lại toàn bộ danh sách quy định (đúng thứ tự hiển thị) */
   async saveRules(input: string[]): Promise<string[]> {
     const rules = sanitizeLeaveRules(input);
@@ -112,7 +133,7 @@ export class LeaveService {
     const daysInMonth: string[] = [];
     for (let d = first; d.slice(0, 7) === month; d = addDays(d, 1)) daysInMonth.push(d);
 
-    const [config, rules, rows, overrides, paydayRows] = await Promise.all([
+    const [config, rules, rows, overrides, paydayRows, special] = await Promise.all([
       this.loadConfig(),
       this.loadRules(),
       this.requests
@@ -130,6 +151,7 @@ export class LeaveService {
         .createQueryBuilder('p')
         .where('p.day >= :first AND p.day <= :last', { first, last })
         .getMany(),
+      this.loadSpecialDays(),
     ]);
     const paydaySet = new Set(paydayRows.map((p) => p.day));
 
@@ -150,6 +172,7 @@ export class LeaveService {
         count: list.length,
         mine: list.some((r) => r.userId === actor.sub),
         payday: paydaySet.has(day),
+        special: special[day] ?? null,
         people: [
           ...list.map((r) => ({
             requestId: r.id,

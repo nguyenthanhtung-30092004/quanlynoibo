@@ -12,6 +12,7 @@ import {
   SaveLeaveRulesDto,
   SetDayLimitDto,
   SetPaydayDto,
+  SetSpecialDayDto,
 } from './dto/leave.dto.js';
 import { LeaveService } from './leave.service.js';
 
@@ -91,6 +92,18 @@ export class LeaveController {
       statusCode: HttpStatus.OK,
       message: dto.payday ? 'Đã đặt ngày nhận lương' : 'Đã bỏ ngày nhận lương',
       data: await this.leaveService.setPayday(dto.day, dto.payday),
+    };
+  }
+
+  /** Admin cài ngày đặc biệt: hệ số công / tăng ca và tiền phạt nếu nghỉ. Hệ số 1 + phạt 0 + không tên = bỏ */
+  @Put('special-day')
+  @Roles(UserRole.ADMIN)
+  async setSpecialDay(@Body() dto: SetSpecialDayDto) {
+    const { day, ...input } = dto;
+    return {
+      statusCode: HttpStatus.OK,
+      message: 'Đã lưu ngày đặc biệt',
+      data: await this.leaveService.setSpecialDay(day, input),
     };
   }
 

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { leaveApi } from './api';
-import type { LeaveConfig } from './types';
+import type { LeaveConfig, SpecialDay } from './types';
 
 const KEY = ['leave'] as const;
 
@@ -72,4 +72,16 @@ export function useSetPayday() {
 export function useSaveLeaveRules() {
   const invalidate = useInvalidate();
   return useMutation({ mutationFn: (rules: string[]) => leaveApi.saveRules(rules), onSuccess: invalidate });
+}
+
+/** Admin cài / bỏ ngày đặc biệt; bảng lương cũng tải lại vì hệ số và tiền phạt đổi theo */
+export function useSetSpecialDay() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ day, special }: { day: string; special: SpecialDay }) => leaveApi.setSpecialDay(day, special),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: KEY });
+      void queryClient.invalidateQueries({ queryKey: ['payroll'] });
+    },
+  });
 }

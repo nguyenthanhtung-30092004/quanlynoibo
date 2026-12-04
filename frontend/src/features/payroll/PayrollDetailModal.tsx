@@ -44,6 +44,7 @@ const STAT_COLS: Record<number, string> = {
   8: 'lg:grid-cols-4',
   9: 'lg:grid-cols-5',
   10: 'lg:grid-cols-5',
+  11: 'lg:grid-cols-6',
 };
 
 interface PayrollDetailModalProps {
@@ -164,11 +165,16 @@ export function PayrollDetailModal({
               Number(result.insurance > 0) +
               Number(result.advance > 0) +
               Number(result.allowanceTotal > 0) +
-              Number(result.deductionTotal > 0)
+              Number(result.deductionTotal > 0) +
+              Number(result.holidayPenaltyTotal > 0)
           ]
         }`}
       >
-        <Stat label="Công thực tế" value={`${result.workDays} / ${result.standardDays}`} note="công" />
+        <Stat
+          label="Công thực tế"
+          value={`${result.workDays} / ${result.standardDays}`}
+          note={result.holidayCong > 0 ? `+ ${result.holidayCong} công ngày lễ` : 'công'}
+        />
         <Stat
           label="Thưởng ngày"
           value={`+${money(result.dailyBonus)}đ`}
@@ -178,7 +184,9 @@ export function PayrollDetailModal({
         <Stat
           label="Tăng ca"
           value={`+${money(result.overtimePay)}đ`}
-          note={`${hoursText(result.overtimeHours)} × ${money(config.overtimePerHour)}đ`}
+          note={`${hoursText(result.overtimeHours)}${
+            result.holidayOvertimeHours > 0 ? ` + ${hoursText(result.holidayOvertimeHours)} lễ` : ''
+          } × ${money(config.overtimePerHour)}đ`}
           tone="teal"
         />
         {/* Tiền ăn theo công và tiền ăn tăng ca (cứ đủ 3 giờ tăng ca = 1 công ngày ăn): hai ô riêng */}
@@ -226,6 +234,14 @@ export function PayrollDetailModal({
             label="Trừ do lỗi"
             value={`−${money(result.deductionTotal)}đ`}
             note={result.deductions.map((d) => d.reason || 'chưa ghi lý do').join('; ')}
+            tone="red"
+          />
+        )}
+        {result.holidayPenaltyTotal > 0 && (
+          <Stat
+            label="Nghỉ ngày lễ"
+            value={`−${money(result.holidayPenaltyTotal)}đ`}
+            note={result.holidayPenalties.map((p) => `${p.day.slice(8)}/${p.day.slice(5, 7)}`).join(', ')}
             tone="red"
           />
         )}

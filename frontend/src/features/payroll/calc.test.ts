@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computePayroll, dayBonus, monthLateMinutes, monthOvertimeHours, standardDays } from './calc';
+import { computePayroll, dayBonus, holidayInput, monthLateMinutes, monthOvertimeHours, standardDays } from './calc';
 import type { PayrollConfig, PayrollEntry } from './types';
 
 const config: PayrollConfig = {
@@ -52,6 +52,42 @@ describe('dayBonus', () => {
     expect(dayBonus(2_499_999, config.dailyBonuses)).toBe(50_000);
     expect(dayBonus(2_500_000, config.dailyBonuses)).toBe(100_000);
     expect(dayBonus(9_000_000, config.dailyBonuses)).toBe(100_000);
+  });
+});
+
+describe('ngày đặc biệt (lễ, Tết)', () => {
+  const special = {
+    '2027-01-01': { name: 'Tết Dương lịch', congMultiplier: 2, overtimeMultiplier: 2, penalty: 500_000 },
+    '2027-01-02': { name: 'Tết Dương lịch', congMultiplier: 1, overtimeMultiplier: 2, penalty: 500_000 },
+  };
+
+  it('holidayInput: x2 công làm 1 công thêm 1 công, x2 tăng ca làm 3 giờ thêm 3 giờ; phạt theo ngày nghỉ', () => {
+    const h = holidayInput(
+      { '2027-01-01': { cong: 1, overtimeHours: 3 }, '2027-01-03': { cong: 1, overtimeHours: 2 } },
+      special,
+      ['2027-01-02'],
+    );
+    expect(h).toEqual({
+      cong: 1,
+      overtimeHours: 3,
+      penalties: [{ day: '2027-01-02', name: 'Tết Dương lịch', amount: 500_000 }],
+    });
+  });
+
+  it('công thêm nhân lương cứng, giờ thêm nhân tiền tăng ca; tiền ăn và tiền ăn tăng ca giữ theo số thật; phạt trừ vào tổng', () => {
+    const c = { ...config, overtimePerHour: 20_000, mealPerMonth: 600_000 };
+    const base = { config: c, daysInMonth: 31, daily: {}, entry: entry({ workDays: 25 }), overtimeHours: 3 };
+    const plain = computePayroll(base);
+    const r = computePayroll({
+      ...base,
+      holiday: { cong: 1, overtimeHours: 3, penalties: [{ day: '2027-01-02', name: '', amount: 500_000 }] },
+    });
+    expect(r.baseSalary).toBe(Math.round((4_200_000 / 27) * 26));
+    expect(r.overtimePay).toBe(6 * 20_000);
+    expect(r.mealPay).toBe(plain.mealPay);
+    expect(r.overtimeMealPay).toBe(plain.overtimeMealPay);
+    expect(r.holidayPenaltyTotal).toBe(500_000);
+    expect(r.total).toBe(plain.total + (r.baseSalary - plain.baseSalary) + 3 * 20_000 - 500_000);
   });
 });
 

@@ -14,6 +14,7 @@ import { shiftMonth, monthLabel } from '@/lib/month';
 import { getVnToday } from '@/lib/time';
 import {
   computePayroll,
+  holidayInput,
   monthLateMinutes,
   monthOvertimeHours,
   standardDays,
@@ -58,6 +59,14 @@ function overtimeMealNote(result: PayrollResult, config: PayrollConfig): string 
   if (result.overtimeMealDays === 0) return 'chưa đủ 3 giờ tăng ca';
   return `${String(result.overtimeHours).replace('.', ',')} giờ = ${result.overtimeMealDays} công ăn`;
 }
+
+/** Phần công lễ ghép sau công thức lương cứng, VD " + 1 công lễ" */
+const holidayCongText = (r: PayrollResult) =>
+  r.holidayCong > 0 ? ` + ${String(r.holidayCong).replace('.', ',')} công lễ` : '';
+
+/** Phần giờ lễ ghép sau số giờ tăng ca, VD " + 3 giờ lễ" */
+const holidayHoursText = (r: PayrollResult) =>
+  r.holidayOvertimeHours > 0 ? ` + ${String(r.holidayOvertimeHours).replace('.', ',')} giờ lễ` : '';
 
 /** Số tiền cộng: lớn hơn 0 thì có dấu + và màu xanh, bằng 0 thì xám */
 function PlusMoney({ value }: { value: number }) {
@@ -203,6 +212,7 @@ export default function PayrollPage() {
     () => new Map((att?.staff ?? []).map((s) => [s.id, monthOvertimeHours(s.days)])),
     [att],
   );
+  const attDaysById = useMemo(() => new Map((att?.staff ?? []).map((s) => [s.id, s.days])), [att]);
 
   useEffect(() => {
     if (!data) return;
@@ -231,6 +241,8 @@ export default function PayrollPage() {
       entry: { ...entry, workDays: att ? (congById.get(s.id) ?? 0) : null },
       lateMinutes: lateById.get(s.id) ?? 0,
       overtimeHours: overtimeById.get(s.id) ?? 0,
+      // Ngày đặc biệt (cài trên lịch nghỉ): nhân hệ số công / tăng ca, phạt nếu nghỉ
+      holiday: holidayInput(attDaysById.get(s.id), data?.specialDays, s.holidayAbsentDays),
     });
 
   // Thứ tự dòng: tổng lương cao nhất lên đầu, tính theo số ĐÃ LƯU (không theo số đang sửa dở),
@@ -242,7 +254,7 @@ export default function PayrollPage() {
       .sort((a, b) => b.total - a.total || a.s.fullName.localeCompare(b.s.fullName, 'vi'));
     return new Map(ranked.map((r, i) => [r.s.id, i]));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- payrollOf chỉ đọc các giá trị chấm công đã liệt kê
-  }, [data, att, congById, lateById, overtimeById]);
+  }, [data, att, congById, lateById, overtimeById, attDaysById]);
 
   const rows = useMemo(() => {
     if (!data || !config) return [];
@@ -253,7 +265,7 @@ export default function PayrollPage() {
       })
       .sort((a, b) => (savedOrder.get(a.staff.id) ?? 0) - (savedOrder.get(b.staff.id) ?? 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- payrollOf chỉ đọc các giá trị chấm công đã liệt kê
-  }, [data, config, entries, att, congById, lateById, overtimeById, savedOrder]);
+  }, [data, config, entries, att, congById, lateById, overtimeById, attDaysById, savedOrder]);
 
   // Giữ số thứ tự gốc (theo bảng đầy đủ) để lọc xong STT không bị đánh lại từ 1
   const visibleRows = useMemo(
@@ -277,7 +289,7 @@ export default function PayrollPage() {
       overtimeMealPay: rows.reduce((sum, r) => sum + r.result.overtimeMealPay, 0),
       insurance: rows.reduce((sum, r) => sum + r.result.insurance, 0),
       advance: rows.reduce((sum, r) => sum + r.result.advance, 0),
-      deductionTotal: rows.reduce((sum, r) => sum + r.result.deductionTotal, 0),
+      deductionTotal: rows.reduce((sum, r) => sum + r.result.deductionTotal + r.result.holidayPenaltyTotal, 0),
       allowanceTotal: rows.reduce((sum, r) => sum + r.result.allowanceTotal, 0),
       adjustment: rows.reduce((sum, r) => sum + r.result.adjustment, 0),
       total: rows.reduce((sum, r) => sum + r.result.total, 0),
@@ -545,6 +557,7 @@ export default function PayrollPage() {
                             </b>
                           )}
                           {money(result.base)} ÷ {result.standardDays} × {result.workDays}
+                          {holidayCongText(result)}
                         </span>
                       </td>
                       <td className={`${TD} text-right`}>
@@ -583,7 +596,7 @@ export default function PayrollPage() {
                         </span>
                         <span className="block text-[11px] text-slate-400">
                           {result.overtimeHours > 0
-                            ? `${String(result.overtimeHours).replace('.', ',')} giờ${
+                            ? `${String(result.overtimeHours).replace('.', ',')} giờ${holidayHoursText(result)}${
                                 config.overtimePerHour > 0 ? '' : ' (chưa đặt mức tiền)'
                               }`
                             : 'không tăng ca'}
@@ -631,6 +644,11 @@ export default function PayrollPage() {
                           name={staff.fullName}
                           onClick={() => setDeductionsId(staff.id)}
                         />
+                        {result.holidayPenaltyTotal > 0 && (
+                          <span className="mt-1 block text-[11px] font-bold text-red-600 dark:text-red-400">
+                            Nghỉ ngày lễ −{money(result.holidayPenaltyTotal)}đ
+                          </span>
+                        )}
                       </td>
                       <td className={TD} onClick={(e) => e.stopPropagation()}>
                         <input
@@ -765,6 +783,7 @@ export default function PayrollPage() {
                               </b>
                             )}
                             {money(result.base)} ÷ {result.standardDays} × {result.workDays}
+                          {holidayCongText(result)}
                           </>
                         }
                       >
@@ -783,7 +802,7 @@ export default function PayrollPage() {
                         label="Tăng ca"
                         note={
                           result.overtimeHours > 0
-                            ? `${String(result.overtimeHours).replace('.', ',')} giờ${
+                            ? `${String(result.overtimeHours).replace('.', ',')} giờ${holidayHoursText(result)}${
                                 config.overtimePerHour > 0 ? '' : ' (chưa đặt mức tiền)'
                               }`
                             : 'không tăng ca'
@@ -840,6 +859,15 @@ export default function PayrollPage() {
                       {result.deductions.map((d, i) => (
                         <Line key={i} label="Trừ do lỗi" note={d.reason || 'Chưa ghi lý do'}>
                           <span className="text-red-600 dark:text-red-400">−{vnd(d.amount)}</span>
+                        </Line>
+                      ))}
+                      {result.holidayPenalties.map((p) => (
+                        <Line
+                          key={p.day}
+                          label="Nghỉ ngày lễ"
+                          note={`${p.day.slice(8)}/${p.day.slice(5, 7)}${p.name ? ` · ${p.name}` : ''}`}
+                        >
+                          <span className="text-red-600 dark:text-red-400">−{vnd(p.amount)}</span>
                         </Line>
                       ))}
                     </div>

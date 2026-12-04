@@ -1,3 +1,4 @@
+import type { SpecialDay } from '@/features/leave/types';
 /** Các loại phụ cấp cộng cố định theo tháng; khóa phải trùng `ALLOWANCE_KEYS` ở backend (payroll.config.ts) */
 export const ALLOWANCES = [
   { key: 'manager', label: 'Trưởng phòng' },
@@ -78,12 +79,16 @@ export interface PayrollStaff {
   entry: PayrollEntry;
   /** Hoa hồng theo từng ngày (YYYY-MM-DD) trong tháng */
   daily: Record<string, PayrollDay>;
+  /** Những ngày đặc biệt có phạt mà người này nghỉ (đăng ký nghỉ hoặc không quẹt máy chấm công) */
+  holidayAbsentDays?: string[];
 }
 
 export interface PayrollData {
   month: string;
   daysInMonth: number;
   config: PayrollConfig;
+  /** Ngày đặc biệt của tháng (YYYY-MM-DD -> hệ số / phạt), Admin cài trên lịch nghỉ */
+  specialDays?: Record<string, SpecialDay>;
   staff: PayrollStaff[];
 }
 

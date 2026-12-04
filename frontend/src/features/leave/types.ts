@@ -5,6 +5,18 @@ export interface LeaveConfig {
   lateMax: number;
 }
 
+/** Ngày đặc biệt (lễ, Tết) Admin cài trên lịch nghỉ */
+export interface SpecialDay {
+  /** Tên dịp, VD "Tết Dương lịch" */
+  name: string;
+  /** Hệ số công: 2 = công ngày đó tính gấp đôi (chỉ lương cứng, không tính tiền ăn) */
+  congMultiplier: number;
+  /** Hệ số tăng ca: 2 = giờ tăng ca ngày đó tính gấp đôi (không tính tiền ăn tăng ca) */
+  overtimeMultiplier: number;
+  /** Tiền phạt mỗi ngày nếu nghỉ ngày này (0 = không phạt) */
+  penalty: number;
+}
+
 export interface LeavePerson {
   /** null với người hệ thống tự ghi nhận nghỉ đột xuất (không có lượt đăng ký để hủy) */
   requestId: number | null;
@@ -25,6 +37,8 @@ export interface LeaveDay {
   mine: boolean;
   /** Admin đánh dấu ngày này là ngày nhận lương (chung cho mọi người) */
   payday: boolean;
+  /** Ngày đặc biệt: hệ số công / tăng ca, phạt nếu nghỉ; null = ngày thường */
+  special: SpecialDay | null;
   /** Những người đã đăng ký nghỉ ngày này */
   people: LeavePerson[];
 }

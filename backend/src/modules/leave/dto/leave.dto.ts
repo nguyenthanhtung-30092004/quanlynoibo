@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -69,4 +69,25 @@ export class SaveLeaveRulesDto {
   @IsString({ each: true, message: 'Quy định không hợp lệ' })
   @MaxLength(300, { each: true, message: 'Mỗi điều tối đa 300 ký tự' })
   rules: string[];
+}
+
+export class SetSpecialDayDto {
+  @Matches(DAY, { message: 'Ngày phải có dạng YYYY-MM-DD' })
+  day: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60, { message: 'Tên dịp tối đa 60 ký tự' })
+  name?: string;
+
+  @IsIn([1, 2, 3], { message: 'Hệ số công chỉ được x1, x2 hoặc x3' })
+  congMultiplier: number;
+
+  @IsIn([1, 2, 3], { message: 'Hệ số tăng ca chỉ được x1, x2 hoặc x3' })
+  overtimeMultiplier: number;
+
+  @IsInt({ message: 'Tiền phạt phải là số nguyên' })
+  @Min(0, { message: 'Tiền phạt không được âm' })
+  @Max(100_000_000)
+  penalty: number;
 }

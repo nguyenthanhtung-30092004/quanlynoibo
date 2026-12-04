@@ -60,6 +60,12 @@ export function payrollTotal(input: {
   workDays: number;
   lateMinutes: number;
   overtimeHours: number;
+  /** Công cộng thêm nhờ hệ số ngày đặc biệt (chỉ nhân vào lương cứng, không vào tiền ăn) */
+  holidayCong?: number;
+  /** Giờ tăng ca cộng thêm nhờ hệ số ngày đặc biệt (không tính vào tiền ăn tăng ca) */
+  holidayOvertimeHours?: number;
+  /** Phạt nghỉ ngày đặc biệt (khoản trừ) */
+  holidayPenalty?: number;
   /** Bỏ qua mọi khoản trừ (vào muộn, bảo hiểm, ứng lương, lỗi): dùng cho bảng xếp hạng */
   ignoreDeductions?: boolean;
 }): number {
@@ -74,7 +80,10 @@ export function payrollTotal(input: {
   const levelBase = config.levels[Math.min(entry.level, config.levels.length - 1)]?.base ?? 0;
   const reachedTop = config.topBase.threshold > 0 && commission >= config.topBase.threshold;
   const base = reachedTop ? config.topBase.base : levelBase;
-  const baseSalary = Math.round((base / std) * workDays);
+  const holidayCong = Math.max(0, input.holidayCong ?? 0);
+  const holidayOvertimeHours = Math.max(0, input.holidayOvertimeHours ?? 0);
+  const holidayPenalty = Math.max(0, input.holidayPenalty ?? 0);
+  const baseSalary = Math.round((base / std) * (workDays + holidayCong));
 
   const dailyBonusTotal = input.dailyCommission.reduce((sum, c) => sum + dayBonus(c, config.dailyBonuses), 0);
   const monthlyBonus =
@@ -82,7 +91,7 @@ export function payrollTotal(input: {
   const overBonus = Math.round((Math.max(0, commission - config.overRate.threshold) * config.overRate.percent) / 100);
 
   const latePenalty = lateMinutes * Math.max(0, config.latePenaltyPerMinute);
-  const overtimePay = Math.round(overtimeHours * Math.max(0, config.overtimePerHour));
+  const overtimePay = Math.round((overtimeHours + holidayOvertimeHours) * Math.max(0, config.overtimePerHour));
 
   const mealPerDay = Math.max(0, config.mealPerMonth) / std;
   const mealPay = Math.round(mealPerDay * workDays);
@@ -103,6 +112,6 @@ export function payrollTotal(input: {
     overtimeMealPay +
     allowanceTotal +
     entry.adjustment -
-    keep * (latePenalty + insurance + advance + deductionTotal)
+    keep * (latePenalty + insurance + advance + deductionTotal + holidayPenalty)
   );
 }

@@ -59,6 +59,15 @@ describe('payrollTotal (khớp computePayroll ở frontend)', () => {
     expect(t).toBe(4_200_000 + 1_000_000);
   });
 
+  it('ngày đặc biệt: công thêm nhân lương cứng, giờ thêm nhân tiền tăng ca, không đụng tiền ăn; phạt là khoản trừ', () => {
+    const c = { ...config, overtimePerHour: 20_000, mealPerMonth: 600_000 };
+    const plain = total({ config: c, workDays: 25, overtimeHours: 3 });
+    const holiday = total({ config: c, workDays: 25, overtimeHours: 3, holidayCong: 1, holidayOvertimeHours: 3 });
+    expect(holiday - plain).toBe(Math.round((4_200_000 / 27) * 26) - Math.round((4_200_000 / 27) * 25) + 3 * 20_000);
+    expect(total({ holidayPenalty: 500_000 })).toBe(total() - 500_000);
+    expect(total({ holidayPenalty: 500_000, ignoreDeductions: true })).toBe(total());
+  });
+
   it('phút muộn: bỏ ngày muộn từ 30 phút (đã trừ nửa công) và ngày Admin chỉnh tay', () => {
     expect(
       monthLateMinutes({
@@ -92,6 +101,7 @@ describe('PayrollService.ranking', () => {
         month: '2026-11',
         daysInMonth: 30,
         config,
+        specialDays: {},
         staff: staff.map((s) => ({ ...s, entry: entry(), daily: {} })),
       }) as never;
     return service;

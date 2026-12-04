@@ -19,6 +19,7 @@ import {
   Scroll,
   Money,
   SlidersHorizontal,
+  Sparkle,
   Trash,
   Warning,
   X,
@@ -38,8 +39,10 @@ import {
   useSaveLeaveRules,
   useSetDayLimit,
   useSetPayday,
+  useSetSpecialDay,
 } from '@/features/leave/hooks';
-import type { LeaveConfig, LeaveDay, LeaveHistoryEntry } from '@/features/leave/types';
+import type { LeaveConfig, LeaveDay, LeaveHistoryEntry, SpecialDay } from '@/features/leave/types';
+import { money } from '@/features/xvip/data';
 import { Modal } from '@/features/xvip/Modal';
 import { useToast } from '@/features/xvip/toast';
 import { Avatar, Card, PageTitle } from '@/features/xvip/ui';
@@ -96,6 +99,7 @@ export default function LeavePage() {
   const saveRules = useSaveLeaveRules();
   const setDayLimit = useSetDayLimit();
   const setPayday = useSetPayday();
+  const setSpecialDay = useSetSpecialDay();
 
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const selected = data?.days.find((d) => d.day === selectedDay) ?? null;
@@ -208,6 +212,15 @@ export default function LeavePage() {
       showToast(payday ? 'Đã đặt ngày nhận lương.' : 'Đã bỏ ngày nhận lương.');
     } catch (err) {
       showToast(`Lỗi: ${errText(err, 'Không lưu được ngày nhận lương.')}`);
+    }
+  };
+
+  const changeSpecial = async (day: string, special: SpecialDay) => {
+    try {
+      const res = await setSpecialDay.mutateAsync({ day, special });
+      showToast(res.special ? 'Đã lưu ngày đặc biệt.' : 'Đã bỏ ngày đặc biệt.');
+    } catch (err) {
+      showToast(`Lỗi: ${errText(err, 'Không lưu được ngày đặc biệt.')}`);
     }
   };
 
@@ -467,6 +480,7 @@ export default function LeavePage() {
               leave: registerLeave.isPending || removeLeave.isPending || registerForStaff.isPending,
               limit: setDayLimit.isPending,
               payday: setPayday.isPending,
+              special: setSpecialDay.isPending,
             }}
             onRegister={() => register(selected.day)}
             onRegisterStaff={(ids) => registerStaff(selected.day, ids)}
@@ -475,6 +489,7 @@ export default function LeavePage() {
             }}
             onChangeLimit={(max) => changeLimit(selected.day, max)}
             onSetPayday={(on) => changePayday(selected.day, on)}
+            onSetSpecial={(special) => changeSpecial(selected.day, special)}
           />
         </Modal>
       )}
@@ -733,7 +748,7 @@ function DayCell({
     <button
       type="button"
       onClick={onClick}
-      title={d.payday ? 'Ngày nhận lương' : undefined}
+      title={d.payday ? 'Ngày nhận lương' : d.special ? specialSummary(d.special) : undefined}
       className={`relative flex min-h-14 flex-col items-center justify-center rounded-lg px-1 py-1.5 transition-transform hover:scale-[1.08] sm:min-h-16 ${
         d.payday ? payday : d.mine ? mine : d.count > 0 ? taken : base
       } ${past ? 'opacity-50' : ''}`}
@@ -746,6 +761,15 @@ function DayCell({
       )}
       {/* Ngày nhận lương mà mình cũng đăng ký nghỉ: chấm tím nhỏ để vẫn nhận ra */}
       {d.payday && d.mine && <span className="absolute left-1 top-1 size-2 rounded-full bg-violet-600 ring-1 ring-white" />}
+      {/* Ngày đặc biệt (lễ, Tết): huy hiệu hồng góc trái, ghi hệ số cao nhất để nhìn lịch là biết */}
+      {d.special && (
+        <span className="absolute -left-1.5 -top-1.5 z-10 flex h-5 items-center gap-0.5 rounded-full bg-rose-600 px-1.5 text-[10px] font-black text-white shadow ring-2 ring-white dark:ring-slate-900 sm:h-6">
+          <Sparkle size={11} weight="fill" />
+          {Math.max(d.special.congMultiplier, d.special.overtimeMultiplier) > 1
+            ? `x${Math.max(d.special.congMultiplier, d.special.overtimeMultiplier)}`
+            : 'Lễ'}
+        </span>
+      )}
       <span className="tnum text-sm font-black sm:text-base">{Number(d.day.slice(8))}</span>
       {d.payday && <span className="text-[9px] font-black uppercase leading-none tracking-wider sm:text-[10px]">Lương</span>}
       <span className={`tnum mt-0.5 rounded px-1 text-[11px] font-extrabold leading-none sm:text-xs ${countTone}`}>
@@ -872,13 +896,41 @@ interface DayDetailProps {
   quota: number;
   defaultLimit: number;
   staff: Array<{ id: number; fullName: string }>;
-  busy: { leave: boolean; limit: boolean; payday: boolean };
+  busy: { leave: boolean; limit: boolean; payday: boolean; special: boolean };
   onRegister: () => void;
   /** Trả về những người chưa đăng ký được */
   onRegisterStaff: (userIds: number[]) => Promise<number[]>;
   onCancel: (requestId: number, closeAfter: boolean) => void;
   onChangeLimit: (max: number | null) => void;
   onSetPayday: (payday: boolean) => void;
+  onSetSpecial: (special: SpecialDay) => void;
+}
+
+/** Tóm tắt ngày đặc biệt một dòng, VD "Tết Dương lịch: x2 công, x2 tăng ca, nghỉ phạt 500.000đ" */
+function specialSummary(s: SpecialDay): string {
+  const parts = [
+    s.congMultiplier > 1 ? `x${s.congMultiplier} công` : '',
+    s.overtimeMultiplier > 1 ? `x${s.overtimeMultiplier} tăng ca` : '',
+    s.penalty > 0 ? `nghỉ phạt ${money(s.penalty)}đ` : '',
+  ].filter(Boolean);
+  return `${s.name || 'Ngày đặc biệt'}${parts.length ? `: ${parts.join(', ')}` : ''}`;
+}
+
+/** Khung hồng đầu cửa sổ ngày: mọi người đều thấy chế độ của ngày đặc biệt */
+function SpecialBanner({ special }: { special: SpecialDay }) {
+  return (
+    <div className="rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 px-4 py-3.5 text-white shadow ring-2 ring-rose-400">
+      <div className="flex items-center gap-2 text-base font-black">
+        <Sparkle size={20} weight="fill" />
+        {special.name || 'Ngày đặc biệt'}
+      </div>
+      <ul className="mt-1.5 space-y-0.5 text-sm font-semibold">
+        {special.congMultiplier > 1 && <li>Đi làm được tính x{special.congMultiplier} ngày công</li>}
+        {special.overtimeMultiplier > 1 && <li>Tăng ca được tính x{special.overtimeMultiplier} tiền tăng ca</li>}
+        {special.penalty > 0 && <li>Nghỉ ngày này bị trừ {money(special.penalty)}đ (vào quỹ trà sữa)</li>}
+      </ul>
+    </div>
+  );
 }
 
 /** Nội dung cửa sổ khi bấm vào một ngày trên lịch */
@@ -894,6 +946,7 @@ function DayDetail(p: DayDetailProps) {
 
   return (
     <div className="space-y-3.5">
+      {day.special && <SpecialBanner special={day.special} />}
       {day.payday && (
         <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 px-4 py-3.5 text-amber-950 shadow-[0_0_24px_rgba(245,158,11,0.45)] ring-2 ring-amber-400">
           <Money size={64} weight="fill" className="absolute -right-2 -top-2 rotate-12 text-white/30" />
@@ -968,6 +1021,22 @@ function DayDetail(p: DayDetailProps) {
             )}
           </div>
         </Section>
+      )}
+
+      {isAdmin && (
+        <details
+          open={!!day.special}
+          className="group rounded-xl border border-rose-200 bg-white p-3.5 dark:border-rose-900/60 dark:bg-slate-900/40"
+        >
+          <summary className="flex cursor-pointer list-none items-center gap-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+              <Sparkle size={17} weight="fill" />
+            </span>
+            <span className="flex-1 text-sm font-black text-slate-900 dark:text-white">Ngày đặc biệt (lễ, Tết)</span>
+            <CaretDown size={16} weight="bold" className="text-slate-400 transition-transform group-open:rotate-180" />
+          </summary>
+          <SpecialDayEditor day={day} busy={p.busy.special} onSave={p.onSetSpecial} />
+        </details>
       )}
 
       {isAdmin && !past && (
@@ -1328,6 +1397,112 @@ function LimitEditor({
             Khóa ngày
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+const NO_SPECIAL: SpecialDay = { name: '', congMultiplier: 1, overtimeMultiplier: 1, penalty: 0 };
+
+/** Nhóm nút chọn hệ số x1 / x2 / x3 */
+function MultiplierPicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <div className="flex gap-1.5">
+      {[1, 2, 3].map((m) => (
+        <button
+          key={m}
+          type="button"
+          onClick={() => onChange(m)}
+          aria-pressed={value === m}
+          className={`h-9 w-12 rounded-lg text-sm font-black ring-1 transition-colors ${
+            value === m
+              ? 'bg-rose-600 text-white ring-rose-700'
+              : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700'
+          }`}
+        >
+          x{m}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Admin cài ngày đặc biệt: tên dịp, hệ số công, hệ số tăng ca, tiền phạt nếu nghỉ.
+ * Hệ số chỉ áp khi tính lương (chấm công giữ số thật); tiền ăn không nhân hệ số.
+ * Muốn khóa không cho đăng ký nghỉ thì dùng "Giới hạn số người nghỉ" bên dưới (Khóa ngày).
+ */
+function SpecialDayEditor({
+  day,
+  busy,
+  onSave,
+}: {
+  day: LeaveDay;
+  busy: boolean;
+  onSave: (special: SpecialDay) => void;
+}) {
+  const [form, setForm] = useState<SpecialDay>(day.special ?? NO_SPECIAL);
+  const [penaltyText, setPenaltyText] = useState(day.special?.penalty ? money(day.special.penalty) : '');
+  useEffect(() => {
+    setForm(day.special ?? NO_SPECIAL);
+    setPenaltyText(day.special?.penalty ? money(day.special.penalty) : '');
+  }, [day.special]);
+
+  const changePenalty = (text: string) => {
+    const digits = text.replace(/\D/g, '').slice(0, 9);
+    const n = digits ? Number(digits) : 0;
+    setPenaltyText(digits ? money(n) : '');
+    setForm((f) => ({ ...f, penalty: n }));
+  };
+
+  return (
+    <div className="mt-3 space-y-3">
+      <Field label="Tên dịp">
+        <input
+          className="input-3d !h-10"
+          placeholder="VD: Tết Dương lịch"
+          maxLength={60}
+          value={form.name}
+          onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+        />
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Hệ số công">
+          <MultiplierPicker value={form.congMultiplier} onChange={(v) => setForm((f) => ({ ...f, congMultiplier: v }))} />
+        </Field>
+        <Field label="Hệ số tăng ca">
+          <MultiplierPicker
+            value={form.overtimeMultiplier}
+            onChange={(v) => setForm((f) => ({ ...f, overtimeMultiplier: v }))}
+          />
+        </Field>
+      </div>
+      <Field label="Phạt nếu nghỉ ngày này (đ/ngày, để trống = không phạt)">
+        <input
+          className="input-3d !h-10 text-right"
+          inputMode="numeric"
+          placeholder="0"
+          value={penaltyText}
+          onChange={(e) => changePenalty(e.target.value)}
+        />
+      </Field>
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Hệ số nhân vào lương cứng và tiền tăng ca của ngày này; tiền ăn vẫn tính theo công thật. Muốn không cho đăng ký
+        nghỉ thì bấm &quot;Khóa ngày&quot; ở phần giới hạn bên dưới.
+      </p>
+      <div className="flex flex-wrap justify-end gap-2">
+        {day.special && (
+          <ConfirmRemoveButton label="Bỏ ngày đặc biệt" busy={busy} onConfirm={() => onSave(NO_SPECIAL)} />
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onSave({ ...form, name: form.name.trim() })}
+          className="btn-3d btn-3d-blue inline-flex items-center gap-1.5 px-4 py-2 text-sm disabled:opacity-50"
+        >
+          <FloppyDisk size={15} weight="bold" />
+          Lưu
+        </button>
       </div>
     </div>
   );

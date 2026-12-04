@@ -1,5 +1,5 @@
 import { api, type ApiResponse } from '@/lib/api-client';
-import type { LeaveConfig, LeaveHistoryEntry, LeaveMonth } from './types';
+import type { LeaveConfig, LeaveHistoryEntry, LeaveMonth, SpecialDay } from './types';
 
 export const leaveApi = {
   month: (month: string, signal?: AbortSignal) =>
@@ -32,6 +32,13 @@ export const leaveApi = {
   /** Admin lưu toàn bộ bảng quy định đăng ký nghỉ */
   saveRules: (rules: string[]) =>
     api<ApiResponse<string[]>>('leave/rules', { method: 'PUT', body: { rules } }).then((r) => r.data),
+
+  /** Admin cài ngày đặc biệt; hệ số 1, phạt 0, không tên = bỏ */
+  setSpecialDay: (day: string, special: SpecialDay) =>
+    api<ApiResponse<{ day: string; special: SpecialDay | null }>>('leave/special-day', {
+      method: 'PUT',
+      body: { day, ...special },
+    }).then((r) => r.data),
 
   setDayLimit: (day: string, max: number | null) =>
     api<ApiResponse<{ day: string }>>('leave/day-limit', { method: 'PUT', body: { day, max } }).then((r) => r.data),

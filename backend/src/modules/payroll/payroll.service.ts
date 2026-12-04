@@ -5,6 +5,14 @@ import { Order } from '../orders/entities/order.entity.js';
 import { AppSetting } from '../settings/entities/app-setting.entity.js';
 import { User, UserRole } from '../users/entities/user.entity.js';
 import { AttendanceService } from '../attendance/attendance.service.js';
+import { vietnamClock } from '../attendance/attendance.logic.js';
+import {
+  holidayExtras,
+  parseSpecialDays,
+  SPECIAL_DAYS_KEY,
+  specialDaysOfMonth,
+  type SpecialDay,
+} from '../leave/special-days.js';
 import { monthLateMinutes, monthOvertimeHours, payrollTotal } from './payroll.calc.js';
 import {
   DEFAULT_PAYROLL_CONFIG,
@@ -50,6 +58,7 @@ export class PayrollService {
       .map((s) => {
         const a = attById.get(s.id);
         const days = a?.days ?? {};
+        const extra = holidayExtras(days, data.specialDays);
         return {
           staffId: s.id,
           fullName: s.fullName,
@@ -61,6 +70,9 @@ export class PayrollService {
             workDays: Math.min(31, a?.totalCong ?? 0),
             lateMinutes: monthLateMinutes(days),
             overtimeHours: monthOvertimeHours(days),
+            holidayCong: extra.cong,
+            holidayOvertimeHours: extra.overtimeHours,
+            holidayPenalty: 0,
             ignoreDeductions: true,
           }),
         };
@@ -104,9 +116,14 @@ export class PayrollService {
         deletedAt: IsNull(),
         ...(onlyUserId !== undefined ? { id: onlyUserId } : {}),
       },
-      select: { id: true, fullName: true, isActive: true },
+      select: { id: true, fullName: true, isActive: true, createdAt: true },
       order: { fullName: 'ASC' },
     });
+    const specialDays = await this.loadSpecialDays(month);
+    const absences = await this.holidayAbsences(
+      specialDays,
+      staff.map((u) => ({ id: u.id, since: vietnamClock(u.createdAt).day })),
+    );
 
     // Hoa hồng từng ngày (theo ngày vào sổ / ngày tạo vé, không lấy theo ngày khởi hành); vé đã hủy không tính
     const effectiveDayExpr = `to_char(COALESCE("order"."entryDate", CAST("order"."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date)), 'YYYY-MM-DD')`;
@@ -141,6 +158,8 @@ export class PayrollService {
       // Chưa có phần nhập của tháng này: lấy bậc và phụ cấp của tháng gần nhất đã lưu (các khoản khác để trống)
       entry: entries[String(u.id)] ?? carried.get(u.id) ?? { ...EMPTY_PAYROLL_ENTRY },
       daily: dailyByStaff.get(u.id) ?? {},
+      // Những ngày đặc biệt có phạt mà người này nghỉ (đăng ký nghỉ, hoặc không quẹt máy chấm công)
+      holidayAbsentDays: absences.get(u.id) ?? [],
     }));
     staffList.sort((a, b) => {
       const levelA = a.entry?.level ?? 0;
@@ -155,8 +174,54 @@ export class PayrollService {
       month,
       daysInMonth,
       config,
+      specialDays,
       staff: staffList,
     };
+  }
+
+  private async loadSpecialDays(month: string): Promise<Record<string, SpecialDay>> {
+    const row = await this.settings.findOne({ where: { key: SPECIAL_DAYS_KEY } });
+    return specialDaysOfMonth(parseSpecialDays(row?.value), month);
+  }
+
+  /**
+   * Ai nghỉ vào ngày đặc biệt có phạt: có đăng ký nghỉ ngày đó, hoặc ngày đã qua mà không quẹt máy chấm công
+   * (cùng cách tính nghỉ đột xuất của lịch nghỉ: ngày không ai quẹt thì bỏ qua, chưa vào làm thì không tính).
+   */
+  private async holidayAbsences(
+    special: Record<string, SpecialDay>,
+    staff: Array<{ id: number; since: string }>,
+  ): Promise<Map<number, string[]>> {
+    const days = Object.keys(special)
+      .filter((d) => special[d].penalty > 0)
+      .sort();
+    const result = new Map<number, string[]>();
+    if (days.length === 0 || staff.length === 0) return result;
+    const today = vietnamClock().day;
+    const [leaveRows, punchRows] = await Promise.all([
+      this.orders.manager.query(
+        `SELECT DISTINCT "day", "userId" FROM "leave_requests" WHERE "day" = ANY($1::varchar[])`,
+        [days],
+      ) as Promise<Array<{ day: string; userId: number }>>,
+      this.orders.manager.query(
+        `SELECT DISTINCT to_char("day", 'YYYY-MM-DD') AS "day", "userId"
+           FROM "attendance_punches" WHERE "day" = ANY($1::date[])`,
+        [days],
+      ) as Promise<Array<{ day: string; userId: number }>>,
+    ]);
+    const add = (userId: number, day: string) => {
+      const list = result.get(userId) ?? [];
+      if (!list.includes(day)) result.set(userId, [...list, day].sort());
+    };
+    for (const r of leaveRows) add(Number(r.userId), String(r.day).slice(0, 10));
+    const punched = new Map<string, Set<number>>();
+    for (const p of punchRows) punched.set(p.day, (punched.get(p.day) ?? new Set()).add(Number(p.userId)));
+    for (const day of days) {
+      const who = punched.get(day);
+      if (day >= today || !who || who.size === 0) continue;
+      for (const u of staff) if (u.since <= day && !who.has(u.id)) add(u.id, day);
+    }
+    return result;
   }
 
   async save(month: string, config?: Record<string, unknown>, entries?: Record<string, unknown>) {

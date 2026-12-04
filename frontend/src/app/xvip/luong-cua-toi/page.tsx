@@ -6,7 +6,7 @@ import { ApiError } from '@/lib/api-client';
 import { monthLabel, shiftMonth } from '@/lib/month';
 import { getVnToday } from '@/lib/time';
 import { useAttendanceMonth } from '@/features/attendance/hooks';
-import { computePayroll, monthLateMinutes, monthOvertimeHours } from '@/features/payroll/calc';
+import { computePayroll, holidayInput, monthLateMinutes, monthOvertimeHours } from '@/features/payroll/calc';
 import { useMyPayroll, usePayrollRanking } from '@/features/payroll/hooks';
 import { RankingCard } from '@/features/payroll/RankingCard';
 import { money } from '@/features/xvip/data';
@@ -53,6 +53,7 @@ export default function MyPayrollPage() {
       entry: { ...me.entry, workDays: mine ? Math.min(31, mine.totalCong) : null },
       lateMinutes: mine ? monthLateMinutes(mine.days) : 0,
       overtimeHours: mine ? monthOvertimeHours(mine.days) : 0,
+      holiday: holidayInput(mine?.days, data.specialDays, me.holidayAbsentDays),
     });
   }, [data, me, att]);
 
@@ -131,6 +132,8 @@ export default function MyPayrollPage() {
             <Line
               label="Lương cứng"
               note={`${money(result.base)} ÷ ${result.standardDays} công chuẩn × ${num(result.workDays)} công thực tế${
+                result.holidayCong > 0 ? ` + ${num(result.holidayCong)} công ngày lễ` : ''
+              }${
                 result.baseSource === 'top' ? ' (đạt mốc doanh số cao)' : ''
               }`}
               value={vnd(result.baseSalary)}
@@ -145,7 +148,13 @@ export default function MyPayrollPage() {
             <Line label="Thưởng vượt mốc" value={`+${vnd(result.overBonus)}`} tone="plus" />
             <Line
               label="Tăng ca"
-              note={result.overtimeHours > 0 ? `${num(result.overtimeHours)} giờ` : 'Không tăng ca'}
+              note={
+                result.overtimeHours > 0
+                  ? `${num(result.overtimeHours)} giờ${
+                      result.holidayOvertimeHours > 0 ? ` + ${num(result.holidayOvertimeHours)} giờ ngày lễ` : ''
+                    }`
+                  : 'Không tăng ca'
+              }
               value={`+${vnd(result.overtimePay)}`}
               tone="plus"
             />
@@ -177,6 +186,15 @@ export default function MyPayrollPage() {
             {/* Mỗi khoản trừ do lỗi một dòng, kèm lý do để nhân viên biết vì sao bị trừ */}
             {result.deductions.map((d, i) => (
               <Line key={i} label="Trừ do lỗi" note={d.reason || undefined} value={`−${vnd(d.amount)}`} tone="minus" />
+            ))}
+            {result.holidayPenalties.map((p) => (
+              <Line
+                key={p.day}
+                label="Nghỉ ngày lễ"
+                note={`${p.day.slice(8)}/${p.day.slice(5, 7)}${p.name ? ` · ${p.name}` : ''}`}
+                value={`−${vnd(p.amount)}`}
+                tone="minus"
+              />
             ))}
             {/* Bảo hiểm bằng 0 (Admin đã bỏ cho người này) thì không hiện dòng này */}
             {result.insurance > 0 && <Line label="Bảo hiểm" value={`−${vnd(result.insurance)}`} tone="minus" />}

@@ -1,4 +1,5 @@
 import type { AttendanceDayCell } from '@/features/attendance/types';
+import type { SpecialDay } from '@/features/leave/types';
 import {
   ALLOWANCES,
   type AllowanceKey,
@@ -60,8 +61,56 @@ export interface PayrollResult {
   deductions: PayrollDeduction[];
   /** Tổng các khoản trừ do lỗi */
   deductionTotal: number;
+  /** Công cộng thêm nhờ hệ số ngày đặc biệt (đã tính vào lương cứng, không tính tiền ăn) */
+  holidayCong: number;
+  /** Giờ tăng ca cộng thêm nhờ hệ số ngày đặc biệt (đã tính vào tiền tăng ca, không tính tiền ăn tăng ca) */
+  holidayOvertimeHours: number;
+  /** Phạt nghỉ ngày đặc biệt, từng ngày (số dương, đã trừ khỏi tổng lương) */
+  holidayPenalties: HolidayPenalty[];
+  holidayPenaltyTotal: number;
   adjustment: number;
   total: number;
+}
+
+export interface HolidayPenalty {
+  day: string;
+  name: string;
+  amount: number;
+}
+
+/** Phần thưởng / phạt ngày đặc biệt của một nhân viên, đưa vào `computePayroll` */
+export interface HolidayInput {
+  cong: number;
+  overtimeHours: number;
+  penalties: HolidayPenalty[];
+}
+
+/**
+ * Tính phần cộng thêm của ngày đặc biệt từ chấm công: ngày x2 công đi làm 1 công thì thêm 1 công,
+ * ngày x2 tăng ca làm 3 giờ thì thêm 3 giờ. Phạt: các ngày có phạt mà người đó nghỉ.
+ * PHẢI khớp `holidayExtras` ở backend (leave/special-days.ts).
+ */
+export function holidayInput(
+  days: Record<string, Pick<AttendanceDayCell, 'cong' | 'overtimeHours'>> | undefined,
+  special: Record<string, SpecialDay> | undefined,
+  absentDays: string[] | undefined,
+): HolidayInput {
+  let cong = 0;
+  let overtimeHours = 0;
+  for (const [day, s] of Object.entries(special ?? {})) {
+    const d = days?.[day];
+    if (!d) continue;
+    cong += Math.max(0, d.cong ?? 0) * (s.congMultiplier - 1);
+    overtimeHours += Math.max(0, d.overtimeHours ?? 0) * (s.overtimeMultiplier - 1);
+  }
+  const penalties = (absentDays ?? [])
+    .map((day) => ({ day, name: special?.[day]?.name ?? '', amount: special?.[day]?.penalty ?? 0 }))
+    .filter((p) => p.amount > 0);
+  return {
+    cong: Math.round(cong * 100) / 100,
+    overtimeHours: Math.round(overtimeHours * 100) / 100,
+    penalties,
+  };
 }
 
 /**
@@ -122,6 +171,8 @@ export function computePayroll(input: {
   lateMinutes?: number;
   /** Tổng giờ tăng ca trong tháng; không truyền thì coi như 0 */
   overtimeHours?: number;
+  /** Ngày đặc biệt: công / giờ tăng ca cộng thêm và tiền phạt nghỉ */
+  holiday?: HolidayInput;
 }): PayrollResult {
   const { config, daysInMonth, daily, entry } = input;
   const lateMinutes = Math.max(0, Math.round(input.lateMinutes ?? 0));
@@ -136,7 +187,12 @@ export function computePayroll(input: {
   const base = reachedTop ? config.topBase.base : levelBase;
 
   const workDays = entry.workDays ?? 0;
-  const baseSalary = Math.round((base / std) * workDays);
+  // Ngày đặc biệt: công thêm chỉ nhân vào lương cứng, giờ thêm chỉ nhân vào tiền tăng ca (tiền ăn giữ theo số thật)
+  const holidayCong = Math.max(0, input.holiday?.cong ?? 0);
+  const holidayOvertimeHours = Math.max(0, input.holiday?.overtimeHours ?? 0);
+  const holidayPenalties = (input.holiday?.penalties ?? []).filter((p) => p.amount > 0);
+  const holidayPenaltyTotal = holidayPenalties.reduce((sum, p) => sum + p.amount, 0);
+  const baseSalary = Math.round((base / std) * (workDays + holidayCong));
 
   const bonusDays: DayBonus[] = [];
   for (const [day, d] of days) {
@@ -156,7 +212,7 @@ export function computePayroll(input: {
 
   const latePenalty = lateMinutes * Math.max(0, config.latePenaltyPerMinute);
 
-  const overtimePay = Math.round(overtimeHours * Math.max(0, config.overtimePerHour));
+  const overtimePay = Math.round((overtimeHours + holidayOvertimeHours) * Math.max(0, config.overtimePerHour));
 
   // Tiền ăn: chia theo công như lương cứng; tăng ca cộng dồn cả tháng, đủ 3 giờ thêm 1 công ngày ăn (phần lẻ bỏ)
   const mealPerDay = Math.max(0, config.mealPerMonth ?? 0) / std;
@@ -191,7 +247,8 @@ export function computePayroll(input: {
     allowanceTotal -
     insurance -
     advance -
-    deductionTotal +
+    deductionTotal -
+    holidayPenaltyTotal +
     entry.adjustment;
 
   return {
@@ -219,6 +276,10 @@ export function computePayroll(input: {
     allowanceTotal,
     deductions,
     deductionTotal,
+    holidayCong,
+    holidayOvertimeHours,
+    holidayPenalties,
+    holidayPenaltyTotal,
     adjustment: entry.adjustment,
     total,
   };
