@@ -15,7 +15,7 @@ import {
 import { useKpi, useKpiFilterOptions, useOrders } from '@/features/orders/hooks';
 import { ordersApi } from '@/features/orders/api';
 import type { Order, OrderFilters, StaffMetric } from '@/features/orders/types';
-import { OrderDetailModal } from '@/features/orders/components/OrderDetailModal';
+import { OrderActionsHost } from '@/features/orders/components/OrderActionsHost';
 import { useCurrentUser } from '@/features/auth/hooks';
 import { useUsers } from '@/features/users/hooks';
 import { useActiveRoutes } from '@/features/routes/hooks';
@@ -1137,9 +1137,8 @@ export default function StaffReportPage() {
         </ScrollTable>
       </Card>
 
-      {detailOrder && (
-        <OrderDetailModal order={detailOrder} onClose={() => setDetailOrder(null)} />
-      )}
+      {/* Bấm một dòng: chi tiết đơn kèm nút sửa / đặt lại / lịch sử / hủy / xóa như trang Quản lý vé */}
+      <OrderActionsHost order={detailOrder} isAdmin={isAdmin} onClose={() => setDetailOrder(null)} />
     </>
   );
 }

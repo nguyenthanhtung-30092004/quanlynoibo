@@ -1,6 +1,7 @@
 import {
   departurePastReason,
   getBusinessDate,
+  isCommissionLocked,
   isOrderCreationLocked,
   startOfBusinessDay,
   startOfNextBusinessDay,
@@ -57,5 +58,17 @@ describe('departurePastReason', () => {
     ['2026-10-09', '00:00', null],
   ])('%s %s -> %s', (date, time, reason) => {
     expect(departurePastReason(date, time, now)).toBe(reason);
+  });
+});
+
+describe('isCommissionLocked', () => {
+  const now = vn('2026-12-05T00:10:00');
+  it('nhân viên: vé vào sổ hôm nay chưa khóa, từ hôm qua trở về trước thì khóa (tính theo giờ VN)', () => {
+    expect(isCommissionLocked('2026-12-05', false, now)).toBe(false);
+    expect(isCommissionLocked('2026-12-04', false, now)).toBe(true);
+  });
+  it('Admin không bị khóa; vé thiếu ngày vào sổ không khóa', () => {
+    expect(isCommissionLocked('2026-12-04', true, now)).toBe(false);
+    expect(isCommissionLocked(null, false, now)).toBe(false);
   });
 });

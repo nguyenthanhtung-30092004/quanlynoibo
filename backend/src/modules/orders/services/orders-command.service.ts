@@ -28,6 +28,7 @@ import {
 import {
   departurePastReason,
   getBusinessDate,
+  isCommissionLocked,
   isOrderCreationLocked,
 } from '../order-time-lock.js';
 import { applyImportPartnerAlias, matchCanonicalPartner } from '../order-partner.util.js';
@@ -372,7 +373,10 @@ export class OrdersCommandService {
       note: dto.note !== undefined ? dto.note || null : order.note,
     };
 
-    const nextCommission = dto.commission ?? order.commission;
+    // Nhân viên không đổi được hoa hồng của vé vào sổ từ các ngày trước: giữ nguyên số cũ
+    const nextCommission = isCommissionLocked(order.entryDate, actor.role === UserRole.ADMIN)
+      ? order.commission
+      : (dto.commission ?? order.commission);
     await this.orderRepository.update(order.id, {
       ...next,
       // null xóa chi tiết cabin khi đổi sang loại hình khác

@@ -396,3 +396,54 @@ describe('hủy vé', () => {
     expect(updates[0]).toMatchObject({ cancelReason: 'Khách không đi nữa' });
   });
 });
+
+describe('khóa hoa hồng vé ngày đã qua', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const plainOrder = {
+    id: 1,
+    routeId: 1,
+    phone: '0912345678',
+    customerName: 'Khách',
+    departureTime: '08:00',
+    departureDate: FUTURE,
+    partner: null,
+    vehicleType: 'Xe Limousine',
+    vehicleCount: 0,
+    cabinLines: null,
+    goods: null,
+    seatFront: 0,
+    seatMiddle: 0,
+    seatBack: 0,
+    seatZone: null,
+    seatCount: 2,
+    costPrice: 300_000,
+    sellPrice: 400_000,
+    deposit: 0,
+    collectOnDelivery: 0,
+    commission: 100_000,
+    pickupPoint: null,
+    dropoffPoint: null,
+    note: null,
+    cancelledAt: null,
+    route: { name: 'Tuyến' },
+  };
+
+  it('nhân viên sửa vé vào sổ hôm qua: hoa hồng giữ nguyên, các trường khác vẫn sửa được', async () => {
+    freezeAtMorning();
+    const { service, updates } = build({ ...plainOrder, entryDate: '2026-10-20' });
+    await service.update(1, { commission: 999_000, note: 'đổi ghi chú' } as never, staff);
+    expect(updates[0]).toMatchObject({ commission: 100_000, note: 'đổi ghi chú' });
+  });
+
+  it('nhân viên sửa vé vào sổ hôm nay thì đổi được hoa hồng; Admin đổi được cả vé ngày cũ', async () => {
+    freezeAtMorning();
+    const today = build({ ...plainOrder, entryDate: getBusinessDate() });
+    await today.service.update(1, { commission: 150_000 } as never, staff);
+    expect(today.updates[0]).toMatchObject({ commission: 150_000 });
+
+    const old = build({ ...plainOrder, entryDate: '2026-10-01' });
+    await old.service.update(1, { commission: 150_000 } as never, admin);
+    expect(old.updates[0]).toMatchObject({ commission: 150_000 });
+  });
+});

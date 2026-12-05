@@ -89,3 +89,12 @@ export function startOfBusinessDay(date: string): Date {
 export function startOfNextBusinessDay(date: string): Date {
   return new Date(startOfBusinessDay(date).getTime() + 24 * 60 * 60 * 1000);
 }
+
+/**
+ * Nhân viên chỉ sửa được hoa hồng của vé vào sổ hôm nay; vé của các ngày đã qua thì khóa
+ * (hoa hồng đã tính vào lương theo ngày vào sổ). Admin không bị khóa.
+ */
+export function isCommissionLocked(entryDate: string | null | undefined, isAdmin: boolean, now: Date = new Date()): boolean {
+  if (isAdmin || !entryDate) return false;
+  return entryDate.slice(0, 10) < getBusinessDate(now);
+}

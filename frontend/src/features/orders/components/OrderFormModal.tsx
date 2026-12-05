@@ -439,6 +439,8 @@ export function OrderFormModal({
   const [zonePrices, setZonePrices] = useState<Record<SeatKey, number>>(EMPTY_ZONE_PRICES);
 
   const editingId = editingOrder?.id;
+  // Nhân viên không sửa được hoa hồng của vé vào sổ từ các ngày trước (server cũng giữ nguyên số cũ)
+  const commissionLocked = !isAdmin && !!editingOrder && editingOrder.entryDate < getVnToday();
   const rebookFromId = rebookOrder?.id;
 
   // Khởi tạo state khi mở modal
@@ -804,7 +806,7 @@ export function OrderFormModal({
             : Number(formState.costPrice) || 0,
       deposit: isCabin ? cabinSum.deposit : Number(formState.deposit) || 0,
       collectOnDelivery: Number(formState.collectOnDelivery) || 0,
-      commission: Number(formState.commission) || 0,
+      commission: commissionLocked ? (editingOrder?.commission ?? 0) : Number(formState.commission) || 0,
       pickupPoint: formState.pickupPoint.trim(),
       dropoffPoint: formState.dropoffPoint.trim(),
       note: formState.note.trim(),
@@ -1348,13 +1350,18 @@ export function OrderFormModal({
                 <Field label="Hoa hồng">
                   <MoneyInput
                     className="input-3d font-bold text-red-600 dark:text-red-400"
-                    value={formState.commission}
+                    value={commissionLocked ? (editingOrder?.commission ?? 0) : formState.commission}
+                    disabled={commissionLocked}
                     onChange={(n) => {
                       setFormState((p) => ({ ...p, commission: n }));
                       setQuoteNote('');
                     }}
                   />
-                  {quoteNote && (
+                  {commissionLocked ? (
+                    <span className="mt-1 block text-xs font-semibold text-amber-600 dark:text-amber-400">
+                      Vé vào sổ ngày trước, nhân viên không sửa được hoa hồng
+                    </span>
+                  ) : quoteNote && (
                     <span className="mt-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">
                       {quoteNote}
                     </span>
