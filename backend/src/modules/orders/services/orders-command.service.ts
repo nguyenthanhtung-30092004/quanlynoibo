@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -32,6 +33,7 @@ import {
   isOrderCreationLocked,
 } from '../order-time-lock.js';
 import { applyImportPartnerAlias, matchCanonicalPartner } from '../order-partner.util.js';
+import { duplicateTripMessage, isDuplicateChecked } from '../order-duplicate.util.js';
 import {
   cabinTotals,
   describeCabinLines,
@@ -159,6 +161,26 @@ export class OrdersCommandService {
   }
 
   /**
+   * Chặn nhập trùng: cùng số điện thoại đã có vé còn hiệu lực trên cùng tuyến, ngày, giờ đi
+   * thì không cho tạo thêm (kể cả vé do nhân viên khác nhập), phải mở vé cũ ra sửa. Gửi hàng không bị chặn.
+   */
+  private async assertNoDuplicateTrip(
+    trip: { phone: string; routeId: number; departureDate: string; departureTime: string; vehicleType?: string | null },
+    excludeId?: number,
+  ): Promise<void> {
+    if (!isDuplicateChecked(trip.vehicleType)) return;
+    const sameTrip = await this.queryService.findPhoneTrips(trip.phone, {
+      excludeId,
+      trip: { routeId: trip.routeId, departureDate: trip.departureDate, departureTime: trip.departureTime },
+    });
+    // Vé cũ là gửi hàng thì không tính là trùng với vé chở khách
+    const existing = sameTrip.find((t) => isDuplicateChecked(t.vehicleType));
+    if (existing) {
+      throw new ConflictException(duplicateTripMessage(existing));
+    }
+  }
+
+  /**
    * Tạo đơn. Nhân viên chỉ tạo được từ 04h30 đến 22h30 (giờ VN), Admin không bị khóa.
    * Ngày vào sổ và nhân viên được điền tự động.
    */
@@ -198,6 +220,7 @@ export class OrdersCommandService {
     }
 
     await this.assertRouteUsable(dto.routeId);
+    await this.assertNoDuplicateTrip(dto);
 
     let canonicalPartner: string | null = null;
     if (dto.partner && dto.partner.trim()) {
@@ -372,6 +395,17 @@ export class OrdersCommandService {
           : order.dropoffPoint,
       note: dto.note !== undefined ? dto.note || null : order.note,
     };
+
+    // Chỉ kiểm tra trùng khi đổi khách hoặc chuyến, để vé trùng có từ trước vẫn sửa được các ô khác
+    if (
+      next.phone !== order.phone ||
+      next.routeId !== order.routeId ||
+      next.departureDate !== order.departureDate ||
+      next.departureTime !== order.departureTime ||
+      isDuplicateChecked(next.vehicleType) !== isDuplicateChecked(order.vehicleType)
+    ) {
+      await this.assertNoDuplicateTrip(next, order.id);
+    }
 
     // Nhân viên không đổi được hoa hồng của vé vào sổ từ các ngày trước: giữ nguyên số cũ
     const nextCommission = isCommissionLocked(order.entryDate, actor.role === UserRole.ADMIN)

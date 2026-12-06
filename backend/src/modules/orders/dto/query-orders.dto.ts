@@ -529,3 +529,18 @@ export class ColumnValuesQueryDto extends OrderFilterDto {
   @MaxLength(100)
   q?: string;
 }
+
+/** Tra vé sắp đi của một số điện thoại, để báo nhập trùng khi đang tạo / sửa vé */
+export class PhoneTripsQueryDto {
+  @ApiPropertyOptional({ description: 'Số điện thoại khách (nhập tự do)' })
+  @IsString()
+  @MaxLength(30)
+  phone!: string;
+
+  @ApiPropertyOptional({ description: 'Bỏ qua vé này (vé đang sửa)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  excludeId?: number;
+}

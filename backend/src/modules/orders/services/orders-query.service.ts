@@ -11,6 +11,7 @@ import type {
   QueryOrdersDto,
 } from '../dto/query-orders.dto.js';
 import { OrderFilterBuilder } from '../filters/order-filter.builder.js';
+import { phoneKeyOf, type PhoneTrip } from '../order-duplicate.util.js';
 import { toOrderView } from '../mappers/order.mapper.js';
 import {
   summarizeUnlistedPartners,
@@ -159,6 +160,71 @@ export class OrdersQueryService {
       throw new NotFoundException(`Không tìm thấy đơn hàng "${id}".`);
     }
     return order;
+  }
+
+  /**
+   * Vé còn hiệu lực của cùng số điện thoại (so theo "phoneKey" đã chuẩn hóa), của mọi nhân viên,
+   * để báo nhập trùng ngay khi gõ số. Truyền `trip` thì chỉ lấy vé đúng chuyến đó.
+   */
+  async findPhoneTrips(
+    phone: string,
+    opts: {
+      excludeId?: number;
+      fromDate?: string;
+      trip?: { routeId: number; departureDate: string; departureTime: string };
+      limit?: number;
+    } = {},
+  ): Promise<PhoneTrip[]> {
+    if (phoneKeyOf(phone).length < 9) return [];
+    const qb = this.orderRepository
+      .createQueryBuilder('o')
+      .leftJoin('o.route', 'route')
+      .leftJoin('o.createdBy', 'staff')
+      .select([
+        'o.id',
+        'o.routeId',
+        'o.departureDate',
+        'o.departureTime',
+        'o.vehicleType',
+        'o.seatCount',
+        'o.vehicleCount',
+        'o.sellPrice',
+        'o.customerName',
+        'o.createdAt',
+        'route.id',
+        'route.name',
+        'staff.id',
+        'staff.fullName',
+      ])
+      .where('o.cancelledAt IS NULL')
+      .andWhere('o.phoneKey = normalize_phone(:phone)', { phone });
+    if (opts.excludeId) qb.andWhere('o.id <> :excludeId', { excludeId: opts.excludeId });
+    if (opts.fromDate) qb.andWhere('o.departureDate >= :fromDate', { fromDate: opts.fromDate });
+    if (opts.trip) {
+      qb.andWhere('o.routeId = :routeId', { routeId: opts.trip.routeId })
+        .andWhere('o.departureDate = :departureDate', { departureDate: opts.trip.departureDate })
+        .andWhere('o.departureTime = :departureTime', { departureTime: opts.trip.departureTime });
+    }
+    const rows = await qb
+      .orderBy('o.departureDate', 'ASC')
+      .addOrderBy('o.departureTime', 'ASC')
+      .addOrderBy('o.id', 'ASC')
+      .take(opts.limit ?? 20)
+      .getMany();
+    return rows.map((o) => ({
+      id: o.id,
+      routeId: o.routeId,
+      routeName: o.route?.name ?? null,
+      departureDate: o.departureDate,
+      departureTime: o.departureTime,
+      vehicleType: o.vehicleType,
+      seatCount: o.seatCount,
+      vehicleCount: o.vehicleCount,
+      sellPrice: o.sellPrice,
+      customerName: o.customerName,
+      staffName: o.createdBy?.fullName ?? null,
+      createdAt: new Date(o.createdAt).toISOString(),
+    }));
   }
 
   /**

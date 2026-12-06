@@ -18,6 +18,9 @@ import { handleArrowNav } from '@/features/xvip/arrow-nav';
 import { formatDateVN, formatOrderCode } from '@/lib/format';
 import { getVnToday } from '@/lib/time';
 import { parseOrderText } from '../parse-order-text';
+import { usePhoneTrips } from '../hooks';
+import { findDuplicateTrip } from '../phone-duplicate';
+import { PhoneTripsNotice } from './PhoneTripsNotice';
 import { partnersApi } from '@/features/partners/api';
 import type { Route } from '@/features/routes/types';
 import type { User } from '@/features/users/types';
@@ -442,6 +445,11 @@ export function OrderFormModal({
   // Nhân viên không sửa được hoa hồng của vé vào sổ từ các ngày trước (server cũng giữ nguyên số cũ)
   const commissionLocked = !isAdmin && !!editingOrder && editingOrder.entryDate < getVnToday();
   const rebookFromId = rebookOrder?.id;
+  // Vé sắp đi của số đang nhập: báo ngay khi gõ xong số, trùng đúng chuyến thì khóa nút Lưu
+  const { data: phoneTrips = [] } = usePhoneTrips(isOpen ? formState.phone : '', editingId);
+  const duplicateTrip = findDuplicateTrip(phoneTrips, formState);
+  // Đang lưu thì khóa nút, tránh bấm hai lần tạo hai vé
+  const [saving, setSaving] = useState(false);
 
   // Khởi tạo state khi mở modal
   useEffect(() => {
@@ -689,6 +697,15 @@ export function OrderFormModal({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    if (duplicateTrip) {
+      setFormErrors((er) => ({ ...er, phone: `Trùng vé ${formatOrderCode(duplicateTrip.id)} cùng chuyến.` }));
+      showToast(
+        `Khách này đã có vé ${formatOrderCode(duplicateTrip.id)} đúng chuyến này. Hãy mở vé cũ để sửa, không tạo vé mới.`,
+        'error',
+      );
+      return;
+    }
     const errors: FormErrors = {};
 
     if (!formState.customerName.trim()) {
@@ -814,11 +831,16 @@ export function OrderFormModal({
       staffId: editingId ? undefined : formState.staffId,
     };
 
-    await onSave({
-      data: payload,
-      editingId: editingId ?? undefined,
-      autoSend,
-    });
+    setSaving(true);
+    try {
+      await onSave({
+        data: payload,
+        editingId: editingId ?? undefined,
+        autoSend,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (!isOpen) return null;
@@ -881,6 +903,12 @@ export function OrderFormModal({
                     aria-invalid={!!formErrors.phone}
                   />
                 </Field>
+
+                {phoneTrips.length > 0 && (
+                  <div className="sm:col-span-2">
+                    <PhoneTripsNotice trips={phoneTrips} duplicate={duplicateTrip} />
+                  </div>
+                )}
 
                 {isAdmin && !editingId && (
                   <div className="sm:col-span-2">
@@ -1435,7 +1463,9 @@ export function OrderFormModal({
             </button>
             <button
               type="submit"
-              className="btn-3d btn-3d-blue px-5 py-2 text-sm"
+              disabled={saving || !!duplicateTrip}
+              title={duplicateTrip ? 'Khách đã có vé đúng chuyến này, hãy sửa vé cũ' : undefined}
+              className="btn-3d btn-3d-blue px-5 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
             >
               {editingId ? 'Cập nhật vé' : rebookFromId ? 'Đặt đơn mới' : 'Lưu vé'}
             </button>

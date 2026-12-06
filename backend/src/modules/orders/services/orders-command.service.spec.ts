@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UserRole } from '../../users/entities/user.entity.js';
 import { CabinKind } from '../entities/order.entity.js';
@@ -14,7 +14,8 @@ const freezeAtMorning = () => vi.useFakeTimers({ toFake: ['Date'], now: new Date
 /** Ngày khởi hành xa trong tương lai để không vướng chặn ngày đã qua */
 const FUTURE = '2099-01-01';
 
-function build(existing?: Record<string, unknown>) {
+function build(existing?: Record<string, unknown>, sameTrip: Record<string, unknown>[] = []) {
+  const phoneTripCalls: unknown[][] = [];
   const saved: Record<string, unknown>[] = [];
   const updates: Record<string, unknown>[] = [];
   const findEntityCalls: unknown[][] = [];
@@ -41,11 +42,15 @@ function build(existing?: Record<string, unknown>) {
         findEntityCalls.push(args);
         return existing;
       },
+      findPhoneTrips: async (...args: unknown[]) => {
+        phoneTripCalls.push(args);
+        return sameTrip;
+      },
     } as never,
     { clearCache: () => undefined } as never,
     { clearCache: () => undefined } as never,
   );
-  return { service, saved, updates, findEntityCalls };
+  return { service, saved, updates, findEntityCalls, phoneTripCalls };
 }
 
 const baseDto = {
@@ -445,5 +450,95 @@ describe('khóa hoa hồng vé ngày đã qua', () => {
     const old = build({ ...plainOrder, entryDate: '2026-10-01' });
     await old.service.update(1, { commission: 150_000 } as never, admin);
     expect(old.updates[0]).toMatchObject({ commission: 150_000 });
+  });
+});
+
+describe('chặn nhập trùng vé cùng khách cùng chuyến', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const oldTrip = {
+    id: 77,
+    routeId: 1,
+    routeName: 'Tuyến',
+    departureDate: FUTURE,
+    departureTime: '08:00',
+    vehicleType: 'Xe Limousine',
+    seatCount: 2,
+    vehicleCount: 0,
+    sellPrice: 500_000,
+    customerName: 'Lan',
+    staffName: 'Hoa',
+    createdAt: '2026-10-21T07:32:00Z',
+  };
+
+  it('đã có vé cùng số, cùng tuyến, ngày, giờ: không cho tạo, báo mã vé cũ và người nhập', async () => {
+    freezeAtMorning();
+    const { service, saved, phoneTripCalls } = build(undefined, [oldTrip]);
+    const err = await service.create({ ...baseDto, seatCount: 1 } as never, staff).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ConflictException);
+    expect((err as Error).message).toContain('XV77');
+    expect((err as Error).message).toContain('Hoa nhập lúc 14:32 21/10');
+    expect(saved).toHaveLength(0);
+    expect(phoneTripCalls[0]).toEqual([
+      '0912345678',
+      { excludeId: undefined, trip: { routeId: 1, departureDate: FUTURE, departureTime: '08:00' } },
+    ]);
+  });
+
+  it('chưa có vé trùng thì tạo bình thường', async () => {
+    freezeAtMorning();
+    const { service, saved } = build(undefined, []);
+    await service.create({ ...baseDto, seatCount: 1 } as never, staff);
+    expect(saved).toHaveLength(1);
+  });
+
+  it('gửi hàng không bị chặn, vé cũ là gửi hàng cũng không tính trùng', async () => {
+    freezeAtMorning();
+    const goods = build(undefined, [oldTrip]);
+    await goods.service.create(
+      { ...baseDto, vehicleType: 'Gửi Hàng', goods: { quantity: 1 } } as never,
+      staff,
+    );
+    expect(goods.saved).toHaveLength(1);
+    expect(goods.phoneTripCalls).toHaveLength(0);
+
+    const oldGoods = build(undefined, [{ ...oldTrip, vehicleType: 'Gửi Hàng' }]);
+    await oldGoods.service.create({ ...baseDto, seatCount: 1 } as never, staff);
+    expect(oldGoods.saved).toHaveLength(1);
+  });
+
+  const plain = {
+    id: 5,
+    createdById: 2,
+    cancelledAt: null,
+    entryDate: '2026-10-21',
+    phone: '0912345678',
+    routeId: 1,
+    departureDate: FUTURE,
+    departureTime: '08:00',
+    vehicleType: 'Xe Limousine',
+    seatCount: 1,
+    seatFront: 0,
+    seatMiddle: 0,
+    seatBack: 0,
+    commission: 0,
+    route: { id: 1, name: 'Tuyến' },
+  };
+
+  it('sửa vé sang chuyến đã có vé của cùng khách thì bị chặn, bỏ qua chính vé đang sửa', async () => {
+    freezeAtMorning();
+    const { service, updates, phoneTripCalls } = build(plain, [oldTrip]);
+    const err = await service.update(5, { departureTime: '09:00' } as never, staff).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ConflictException);
+    expect(updates).toHaveLength(0);
+    expect((phoneTripCalls[0][1] as { excludeId: number }).excludeId).toBe(5);
+  });
+
+  it('sửa ô khác (ghi chú) không kiểm tra trùng, để vé trùng có từ trước vẫn sửa được', async () => {
+    freezeAtMorning();
+    const { service, updates, phoneTripCalls } = build(plain, [oldTrip]);
+    await service.update(5, { note: 'đón sớm' } as never, staff);
+    expect(updates).toHaveLength(1);
+    expect(phoneTripCalls).toHaveLength(0);
   });
 });

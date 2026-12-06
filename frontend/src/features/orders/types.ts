@@ -30,6 +30,22 @@ export const CUSTOMER_TYPE_LABELS: Record<CustomerType, string> = {
   NEW: 'Khách mới',
 };
 
+/** Vé còn hiệu lực của cùng số điện thoại (mọi nhân viên), để báo nhập trùng khi đang nhập số */
+export interface PhoneTrip {
+  id: number;
+  routeId: number;
+  routeName: string | null;
+  departureDate: string;
+  departureTime: string;
+  vehicleType: string | null;
+  seatCount: number;
+  vehicleCount: number;
+  sellPrice: number;
+  customerName: string | null;
+  staffName: string | null;
+  createdAt: string;
+}
+
 export interface Order {
   id: number;
   entryDate: string;

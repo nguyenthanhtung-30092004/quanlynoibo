@@ -29,6 +29,7 @@ import {
   ColumnValuesQueryDto,
   KpiQueryDto,
   OrderFilterDto,
+  PhoneTripsQueryDto,
   QueryOrdersDto,
 } from './dto/query-orders.dto.js';
 import { RollbackImportDto } from './dto/rollback-import.dto.js';
@@ -106,6 +107,16 @@ export class OrdersController {
       statusCode: HttpStatus.OK,
       message: 'Lấy danh sách giá trị cột thành công',
       data: await this.ordersService.columnValues(column, q, filter, user),
+    };
+  }
+
+  /** Vé sắp đi của cùng số điện thoại, để báo nhập trùng ngay khi đang gõ số */
+  @Get('phone-trips')
+  async phoneTrips(@Query() query: PhoneTripsQueryDto) {
+    return {
+      statusCode: HttpStatus.OK,
+      message: 'Lấy vé theo số điện thoại thành công',
+      data: await this.ordersService.phoneTrips(query.phone, query.excludeId),
     };
   }
 

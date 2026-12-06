@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { phoneKeyOf } from './phone-duplicate';
 import { ordersApi } from './api';
 import type {
   ColumnValuesKey,
@@ -47,6 +49,26 @@ export function useOrder(id: number | null) {
     queryKey: id ? orderKeys.detail(id) : ['orders', 'detail', null],
     queryFn: () => (id ? ordersApi.get(id) : null),
     enabled: !!id,
+  });
+}
+
+/**
+ * Vé sắp đi của số điện thoại đang nhập, để báo nhập trùng ngay khi gõ xong số.
+ * Chờ ngừng gõ một nhịp rồi mới tra; số chưa đủ 9 chữ số thì không tra.
+ */
+export function usePhoneTrips(phone: string, excludeId?: number) {
+  const [debounced, setDebounced] = useState(phone);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(phone), 350);
+    return () => clearTimeout(timer);
+  }, [phone]);
+  const key = phoneKeyOf(debounced);
+  return useQuery({
+    queryKey: ['orders', 'phone-trips', key, excludeId ?? null] as const,
+    queryFn: ({ signal }) => ordersApi.phoneTrips(debounced, excludeId, signal),
+    enabled: key.length >= 9,
+    // Luôn lấy mới: nhân viên khác có thể vừa nhập vé cho cùng khách
+    staleTime: 0,
   });
 }
 

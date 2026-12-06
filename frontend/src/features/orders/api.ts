@@ -14,6 +14,7 @@ import type {
   ImportResult,
   RollbackImportResult,
   PartnerDebt,
+  PhoneTrip,
   UpdateOrderInput,
 } from './types';
 
@@ -194,5 +195,12 @@ export const ordersApi = {
     api<ApiResponse<RollbackImportResult>>('orders/import/rollback', {
       method: 'POST',
       body: { ids },
+    }).then((res) => res.data),
+
+  /** Vé từ hôm nay trở đi của cùng số điện thoại; `excludeId` bỏ qua vé đang sửa */
+  phoneTrips: (phone: string, excludeId?: number, signal?: AbortSignal) =>
+    api<ApiResponse<PhoneTrip[]>>('orders/phone-trips', {
+      signal,
+      query: { phone, excludeId },
     }).then((res) => res.data),
 };
