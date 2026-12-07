@@ -45,9 +45,8 @@ export interface PayrollConfig {
    */
   mealPerMonth: number;
   /**
-   * Bảo hiểm trừ vào lương mỗi tháng: mức mặc định áp cho mọi nhân viên chưa có số riêng.
-   * Khi lưu bảng lương của một tháng, mức này được chốt thẳng vào từng nhân viên của tháng đó
-   * (xem `PayrollService.save`), nên đổi mức mặc định sau này không làm đổi các tháng đã lưu.
+   * Không còn dùng để tự điền: bảo hiểm nhập riêng từng người, tháng sau giữ như tháng trước
+   * (xem `PayrollService.carriedEntries`). Giữ trường này để công thức đã lưu vẫn đọc được.
    */
   insuranceDefault: number;
   /** Mức phụ cấp (đồng/tháng) của từng loại: người nào được tick loại nào thì tháng đó được cộng mức này */
@@ -70,7 +69,7 @@ export interface PayrollEntry {
   /** Cộng / trừ thêm bằng tay (âm = trừ) */
   adjustment: number;
   note: string;
-  /** Bảo hiểm trừ vào lương tháng này; null = chưa chốt, dùng `config.insuranceDefault` hiện hành */
+  /** Bảo hiểm trừ vào lương tháng này; null = chưa điền, coi là 0 (không trừ) */
   insurance: number | null;
   /** Tiền đã ứng trước trong tháng, trừ vào tổng lương; chỉ nhập cho từng tháng, không có mức mặc định */
   advance: number;

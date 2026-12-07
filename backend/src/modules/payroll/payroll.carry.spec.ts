@@ -42,6 +42,17 @@ describe('mang bậc và phụ cấp sang tháng chưa lưu', () => {
     expect(e).toMatchObject({ level: 2, allowances: ['manager', 'posting'], advance: 0, deductions: [], additions: [], insurance: null });
   });
 
+  it('bảo hiểm tháng mới giữ đúng số của tháng trước; nhân viên chưa từng điền thì để trống', async () => {
+    const service = build({
+      'payroll_2026-10': { 1: { insurance: 567_000 } },
+      'payroll_2026-11': { 1: { insurance: 700_000 }, 2: { insurance: 0 } },
+    });
+    expect((await entryOf(service, '2026-12', 1)).insurance).toBe(700_000);
+    expect((await entryOf(service, '2026-12', 2)).insurance).toBe(0);
+    const fresh = build({});
+    expect((await entryOf(fresh, '2026-12', 1)).insurance).toBeNull();
+  });
+
   it('bỏ tick ở tháng 11 thì tháng 12 (chưa lưu) cũng bỏ, tháng 10 đã lưu giữ nguyên', async () => {
     const service = build({
       'payroll_2026-10': { 1: { allowances: ['manager'] } },

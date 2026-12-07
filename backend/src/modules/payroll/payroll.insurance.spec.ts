@@ -53,7 +53,7 @@ function fakeSettings() {
   };
 }
 
-describe('PayrollService.save: chốt bảo hiểm theo tháng', () => {
+describe('PayrollService.save: bảo hiểm từng tháng', () => {
   const newService = () => {
     const settings = fakeSettings();
     const service = new PayrollService(settings as never, {} as never, {} as never, {} as never);
@@ -63,26 +63,18 @@ describe('PayrollService.save: chốt bảo hiểm theo tháng', () => {
   const saved = (settings: ReturnType<typeof fakeSettings>, month: string) =>
     JSON.parse(settings.store.get(`payroll_${month}`)!) as Record<string, { insurance: number | null }>;
 
-  it('nhân viên chưa có số riêng thì ghi mức mặc định lúc lưu, ai có số riêng thì giữ', async () => {
+  it('nhân viên chưa điền thì lưu 0 (không tự điền mức mặc định), ai đã điền thì giữ', async () => {
     const { service, settings } = newService();
     await service.save('2026-07', { insuranceDefault: 567_000 }, { '1': { level: 0 }, '2': { insurance: 700_000 } });
     expect(saved(settings, '2026-07')).toMatchObject({
-      '1': { insurance: 567_000 },
+      '1': { insurance: 0 },
       '2': { insurance: 700_000 },
     });
   });
 
-  it('đổi mức mặc định ở tháng 8 không làm đổi tháng 7 đã lưu', async () => {
-    const { service, settings } = newService();
-    await service.save('2026-07', { insuranceDefault: 567_000 }, { '1': { level: 0 } });
-    await service.save('2026-08', { insuranceDefault: 678_000 }, { '1': { level: 0 } });
-    expect(saved(settings, '2026-07')['1'].insurance).toBe(567_000);
-    expect(saved(settings, '2026-08')['1'].insurance).toBe(678_000);
-  });
-
   it('chỉnh riêng một người ở tháng 8 không đụng tới tháng 7', async () => {
     const { service, settings } = newService();
-    await service.save('2026-07', { insuranceDefault: 567_000 }, { '1': { level: 0 } });
+    await service.save('2026-07', { insuranceDefault: 567_000 }, { '1': { insurance: 567_000 } });
     await service.save('2026-08', { insuranceDefault: 567_000 }, { '1': { insurance: 900_000 } });
     expect(saved(settings, '2026-07')['1'].insurance).toBe(567_000);
     expect(saved(settings, '2026-08')['1'].insurance).toBe(900_000);

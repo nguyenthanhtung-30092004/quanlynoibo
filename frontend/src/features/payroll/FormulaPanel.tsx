@@ -43,7 +43,7 @@ function Rule({
   title: string;
   desc: string;
   example?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900/50 sm:p-5">
@@ -56,7 +56,7 @@ function Rule({
           <p className="mt-0.5 text-sm leading-snug text-slate-600 dark:text-slate-300">{desc}</p>
         </div>
       </div>
-      <div className="mt-4">{children}</div>
+      {children && <div className="mt-4">{children}</div>}
       {example && (
         <p className="mt-4 rounded-lg bg-blue-50 px-3 py-2 text-xs leading-relaxed text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
           <b>Ví dụ:</b> {example}
@@ -425,29 +425,14 @@ export function FormulaPanel({
           <Rule
             no={9}
             title="Bảo hiểm trừ vào lương"
-            desc="Mức mặc định áp cho mọi nhân viên, tháng nào cũng vậy. Ai cần khác thì sửa riêng ở cột Bảo hiểm của bảng lương, chỉ đổi cho tháng đang xem. Khi bấm Lưu, mức của tháng đó được chốt lại nên đổi mức mặc định về sau không làm đổi các tháng đã lưu. Để 0 là không trừ."
+            desc="Điền riêng cho từng người ở cột Bảo hiểm của bảng lương. Tháng sau tự giữ đúng số của tháng trước, muốn đổi thì sửa ở tháng đó. Nhân viên mới chưa điền thì để trống, không trừ."
             example={
-              config.insuranceDefault > 0 ? (
-                <>
-                  Mỗi tháng trừ <b>−{vnd(config.insuranceDefault)}</b> vào tổng lương của từng nhân viên. Đổi mức này
-                  sang tháng 8 thì tháng 7 đã lưu vẫn giữ nguyên.
-                </>
-              ) : (
-                <>Đang để 0đ nên chưa trừ bảo hiểm.</>
-              )
+              <>
+                Tháng 7 điền <b>−567.000đ</b> cho Lan thì tháng 8 Lan cũng −567.000đ. Nhân viên mới vào tháng 8 chưa
+                điền thì bảo hiểm 0đ.
+              </>
             }
-          >
-            <div className="max-w-xs">
-              <Field label="Bảo hiểm mặc định mỗi tháng" unit="đ / tháng">
-                <MoneyInput
-                  className="!h-10"
-                  ariaLabel="Bảo hiểm mặc định mỗi tháng"
-                  value={config.insuranceDefault}
-                  onChange={(insuranceDefault) => set({ insuranceDefault })}
-                />
-              </Field>
-            </div>
-          </Rule>
+          />
 
           {/* 10. Phụ cấp: trưởng phòng, đào tạo nhân viên, đăng bài */}
           <Rule

@@ -236,9 +236,8 @@ export class PayrollService {
       for (const [userId, value] of Object.entries(entries)) {
         if (!/^\d+$/.test(userId)) continue;
         const entry = sanitizeEntry(value, nextConfig.levels.length);
-        // Chốt bảo hiểm của tháng này: nhân viên chưa có số riêng thì ghi luôn mức mặc định lúc lưu,
-        // để sau này đổi mức mặc định (tháng sau) không kéo theo các tháng đã lưu
-        clean[userId] = { ...entry, insurance: entry.insurance ?? nextConfig.insuranceDefault };
+        // Chốt bảo hiểm của tháng này đúng số đang hiện; ô trống là không trừ (không tự điền mức mặc định)
+        clean[userId] = { ...entry, insurance: entry.insurance ?? 0 };
       }
       await this.settings.save(
         this.settings.create({ key: entriesKey(month), value: JSON.stringify(clean) }),
@@ -260,7 +259,8 @@ export class PayrollService {
   /**
    * Bậc lương và phụ cấp mang sang từ tháng gần nhất trước `month` có lưu phần nhập của người đó.
    * Tháng đang xem đã lưu cho người đó thì dùng số của tháng này (bỏ tick ở tháng nào chỉ tháng đó và các tháng
-   * sau chưa lưu đổi theo, các tháng đã lưu trước đó giữ nguyên). Ứng lương, khoản trừ, bảo hiểm không mang sang.
+   * sau chưa lưu đổi theo, các tháng đã lưu trước đó giữ nguyên). Bảo hiểm cũng mang sang (ai chưa từng điền thì để trống);
+   * ứng lương, khoản trừ, cộng thêm không mang sang.
    */
   private async carriedEntries(month: string, config: PayrollConfig): Promise<Map<number, PayrollEntry>> {
     const rows = await this.settings.find({ where: { key: Like('payroll_%') } });
@@ -279,7 +279,12 @@ export class PayrollService {
         const userId = Number(id);
         if (!Number.isInteger(userId) || carried.has(userId)) continue;
         const prev = sanitizeEntry(raw, config.levels.length);
-        carried.set(userId, { ...EMPTY_PAYROLL_ENTRY, level: prev.level, allowances: prev.allowances });
+        carried.set(userId, {
+          ...EMPTY_PAYROLL_ENTRY,
+          level: prev.level,
+          allowances: prev.allowances,
+          insurance: prev.insurance,
+        });
       }
     }
     return carried;

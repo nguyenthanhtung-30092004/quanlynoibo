@@ -635,11 +635,6 @@ export default function PayrollPage() {
                           value={result.insurance}
                           onChange={(insurance) => patchEntry(staff.id, { insurance })}
                         />
-                        {result.insurance !== config.insuranceDefault && (
-                          <span className="block text-[11px] text-amber-600 dark:text-amber-400">
-                            khác mặc định ({money(config.insuranceDefault)})
-                          </span>
-                        )}
                       </td>
                       <td className={`${TD} text-right`} onClick={(e) => e.stopPropagation()}>
                         <MoneyInput
@@ -869,14 +864,7 @@ export default function PayrollPage() {
                       </Line>
                       {/* Bảo hiểm bằng 0 thì bỏ dòng này (ô nhập bên dưới vẫn còn để đặt lại) */}
                       {result.insurance > 0 && (
-                        <Line
-                          label="Bảo hiểm"
-                          note={
-                            result.insurance !== config.insuranceDefault
-                              ? `khác mặc định (${money(config.insuranceDefault)})`
-                              : 'mặc định'
-                          }
-                        >
+                        <Line label="Bảo hiểm">
                           <span className="text-red-600 dark:text-red-400">−{vnd(result.insurance)}</span>
                         </Line>
                       )}
@@ -1140,7 +1128,7 @@ export default function PayrollPage() {
               {config.overtimePerHour > 0 && ` Tăng ca ${money(config.overtimePerHour)}đ mỗi giờ.`}
               {config.mealPerMonth > 0 &&
                 ` Tiền ăn ${money(config.mealPerMonth)}đ/tháng ÷ ${std} × công thực tế, tăng ca đủ 3 giờ thêm 1 công ngày ăn.`}
-              {config.insuranceDefault > 0 && ` Bảo hiểm mặc định ${money(config.insuranceDefault)}đ mỗi tháng.`}
+              {' Bảo hiểm điền riêng từng người, tháng sau giữ như tháng trước.'}
               {` Phụ cấp mỗi tháng: ${ALLOWANCES.filter((a) => config.allowances[a.key] > 0)
                 .map((a) => `${a.label} +${money(config.allowances[a.key])}đ`)
                 .join(', ')}.`}

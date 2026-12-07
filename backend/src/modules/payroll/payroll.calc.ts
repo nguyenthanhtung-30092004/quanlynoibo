@@ -97,7 +97,7 @@ export function payrollTotal(input: {
   const mealPay = Math.round(mealPerDay * workDays);
   const overtimeMealPay = Math.round(mealPerDay * Math.floor(overtimeHours / OVERTIME_HOURS_PER_MEAL));
 
-  const insurance = Math.max(0, entry.insurance ?? config.insuranceDefault);
+  const insurance = Math.max(0, entry.insurance ?? 0);
   const advance = Math.max(0, entry.advance);
   const allowanceTotal = entry.allowances.reduce((sum, key) => sum + Math.max(0, config.allowances[key] ?? 0), 0);
   const deductionTotal = entry.deductions.filter((d) => d.amount > 0).reduce((sum, d) => sum + d.amount, 0);

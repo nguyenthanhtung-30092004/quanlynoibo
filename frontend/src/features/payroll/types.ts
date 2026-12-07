@@ -36,7 +36,7 @@ export interface PayrollConfig {
   overtimePerHour: number;
   /** Tiền ăn cả tháng khi đi đủ công (0 = không tính); tăng ca đủ 3 giờ được thêm 1 công ngày ăn */
   mealPerMonth: number;
-  /** Bảo hiểm trừ vào lương mỗi tháng: mức mặc định cho nhân viên chưa có số riêng của tháng đó */
+  /** Bảo hiểm trừ vào lương mỗi tháng: không còn tự điền (giữ để đọc công thức cũ) */
   insuranceDefault: number;
   /** Mức phụ cấp (đồng/tháng) của từng loại: ai được tick loại nào thì tháng đó được cộng mức này */
   allowances: Record<AllowanceKey, number>;
@@ -57,7 +57,7 @@ export interface PayrollEntry {
   /** Cộng / trừ thêm bằng tay (âm = trừ) */
   adjustment: number;
   note: string;
-  /** Bảo hiểm của tháng này; null = chưa chốt, dùng `config.insuranceDefault`. Lưu bảng lương thì server chốt thành số */
+  /** Bảo hiểm của tháng này; null = chưa điền, coi là 0. Tháng chưa lưu thì lấy số của tháng trước */
   insurance: number | null;
   /** Tiền đã ứng trước trong tháng, trừ vào tổng lương; chỉ có ở từng tháng, không có mức mặc định */
   advance: number;

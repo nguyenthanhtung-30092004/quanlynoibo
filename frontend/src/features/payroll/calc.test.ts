@@ -215,28 +215,19 @@ describe('ứng lương', () => {
 describe('bảo hiểm', () => {
   const withDefault = { ...config, insuranceDefault: 567_000 };
 
-  it('chưa có số riêng thì trừ theo mức mặc định', () => {
+  it('chưa điền thì không trừ, kể cả công thức cũ còn lưu mức mặc định', () => {
     const r = computePayroll({ config: withDefault, daysInMonth: 31, daily: {}, entry: entry() });
-    expect(r.insurance).toBe(567_000);
-    expect(r.total).toBe(4_200_000 - 567_000);
+    expect(r.insurance).toBe(0);
+    expect(r.total).toBe(4_200_000);
   });
 
-  it('số riêng của tháng thắng mức mặc định', () => {
+  it('đã điền thì trừ đúng số đó', () => {
     const r = computePayroll({ config: withDefault, daysInMonth: 31, daily: {}, entry: entry({ insurance: 700_000 }) });
     expect(r.insurance).toBe(700_000);
     expect(r.total).toBe(4_200_000 - 700_000);
   });
 
-  it('đổi mức mặc định không đổi tháng đã chốt số riêng', () => {
-    const saved = entry({ insurance: 567_000 });
-    const raised = { ...config, insuranceDefault: 678_000 };
-    const july = computePayroll({ config: raised, daysInMonth: 31, daily: {}, entry: saved });
-    const august = computePayroll({ config: raised, daysInMonth: 31, daily: {}, entry: entry() });
-    expect(july.insurance).toBe(567_000);
-    expect(august.insurance).toBe(678_000);
-  });
-
-  it('chốt 0 là không trừ, dù mức mặc định có số', () => {
+  it('điền 0 là không trừ', () => {
     const r = computePayroll({ config: withDefault, daysInMonth: 31, daily: {}, entry: entry({ insurance: 0 }) });
     expect(r.insurance).toBe(0);
     expect(r.total).toBe(4_200_000);

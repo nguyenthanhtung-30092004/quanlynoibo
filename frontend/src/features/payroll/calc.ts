@@ -223,8 +223,8 @@ export function computePayroll(input: {
   const overtimeMealDays = Math.floor(overtimeHours / OVERTIME_HOURS_PER_MEAL);
   const overtimeMealPay = Math.round(mealPerDay * overtimeMealDays);
 
-  // Số riêng của tháng nếu đã có, chưa có thì dùng mức mặc định hiện hành
-  const insurance = Math.max(0, entry.insurance ?? config.insuranceDefault);
+  // Bảo hiểm của từng người (tháng sau server mang sang từ tháng trước); chưa điền là không trừ
+  const insurance = Math.max(0, entry.insurance ?? 0);
 
   const advance = Math.max(0, entry.advance);
 
