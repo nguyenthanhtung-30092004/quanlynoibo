@@ -33,6 +33,7 @@ import {
   type PayrollData,
   type PayrollEntry,
 } from '@/features/payroll/types';
+import { exportPayslips } from '@/features/payroll/payslip-export';
 import { money } from '@/features/xvip/data';
 import { ScrollTable } from '@/features/xvip/ScrollTable';
 import { matchesAllWords } from '@/features/xvip/search-rank';
@@ -378,6 +379,23 @@ export default function PayrollPage() {
                 <CaretRight size={16} weight="bold" />
               </button>
             </div>
+            <button
+              type="button"
+              disabled={!rows.length}
+              onClick={async () => {
+                try {
+                  await exportPayslips(
+                    month,
+                    rows.map((r) => ({ name: r.staff.fullName, result: r.result })),
+                  );
+                } catch {
+                  showToast('Lỗi: không xuất được file Excel.');
+                }
+              }}
+              className="h-10 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              Xuất Excel
+            </button>
           </div>
         }
       >
