@@ -23,7 +23,7 @@ function build(saved: Record<string, Record<string, unknown>>) {
     addGroupBy: () => query,
     getRawMany: async () => [],
   };
-  const orders = { createQueryBuilder: () => query };
+  const orders = { createQueryBuilder: () => query, manager: { query: async () => [] } };
   return new PayrollService(settings as never, users as never, orders as never, {} as never);
 }
 

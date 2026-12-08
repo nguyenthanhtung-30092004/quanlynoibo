@@ -70,6 +70,8 @@ export class PayrollService {
             workDays: Math.min(31, a?.totalCong ?? 0),
             lateMinutes: monthLateMinutes(days),
             overtimeHours: monthOvertimeHours(days),
+            attendanceDays: days,
+            excusedDays: [...new Set([...s.leaveDays, ...Object.keys(data.specialDays)])],
             holidayCong: extra.cong,
             holidayOvertimeHours: extra.overtimeHours,
             holidayPenalty: 0,
@@ -151,6 +153,17 @@ export class PayrollService {
       dailyByStaff.set(id, days);
     }
 
+    // Ngày nghỉ phép đã đăng ký trong tháng của từng người (tính như đủ công khi xét thưởng chuyên cần)
+    const leaveRows = (await this.orders.manager.query(
+      `SELECT "userId", "day" FROM "leave_requests" WHERE "day" >= $1 AND "day" <= $2`,
+      [from, to],
+    )) as Array<{ userId: number; day: string }>;
+    const leaveByStaff = new Map<number, string[]>();
+    for (const r of leaveRows) {
+      const id = Number(r.userId);
+      leaveByStaff.set(id, [...(leaveByStaff.get(id) ?? []), String(r.day).slice(0, 10)]);
+    }
+
     const staffList = staff.map((u) => ({
       id: u.id,
       fullName: u.fullName,
@@ -160,6 +173,7 @@ export class PayrollService {
       daily: dailyByStaff.get(u.id) ?? {},
       // Những ngày đặc biệt có phạt mà người này nghỉ (đăng ký nghỉ, hoặc không quẹt máy chấm công)
       holidayAbsentDays: absences.get(u.id) ?? [],
+      leaveDays: leaveByStaff.get(u.id) ?? [],
     }));
     staffList.sort((a, b) => {
       const levelA = a.entry?.level ?? 0;

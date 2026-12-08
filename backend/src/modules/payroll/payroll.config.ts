@@ -40,6 +40,13 @@ export interface PayrollConfig {
   /** Tăng ca: mỗi giờ tăng ca được bấy nhiêu đồng (0 = không tính) */
   overtimePerHour: number;
   /**
+   * Thưởng chuyên cần: đủ công chuẩn, không quên quẹt vân tay ngày nào và số ngày vào muộn không quá `maxLateDays`
+   * thì được cộng khoản này (0 = không thưởng).
+   */
+  attendanceBonus: number;
+  /** Số ngày vào muộn tối đa trong tháng mà vẫn được thưởng chuyên cần */
+  maxLateDays: number;
+  /**
    * Tiền ăn cả tháng khi đi đủ công (0 = không tính). Tiền ăn = mức này ÷ công chuẩn × công thực tế;
    * tiền ăn tăng ca: cứ đủ 3 giờ tăng ca trong tháng thì được thêm 1 công ngày ăn (= mức này ÷ công chuẩn).
    */
@@ -101,6 +108,8 @@ export const DEFAULT_PAYROLL_CONFIG: PayrollConfig = {
   overRate: { threshold: 30_000_000, percent: 10 },
   latePenaltyPerMinute: 25_000,
   overtimePerHour: 25_000,
+  attendanceBonus: 500_000,
+  maxLateDays: 10,
   mealPerMonth: 600_000,
   insuranceDefault: 567_000,
   allowances: { manager: 1_000_000, training: 1_000_000, posting: 1_000_000 },
@@ -178,6 +187,8 @@ export function sanitizeConfig(input: unknown): PayrollConfig {
     },
     latePenaltyPerMinute: num(raw.latePenaltyPerMinute, def.latePenaltyPerMinute, 0, 10_000_000),
     overtimePerHour: num(raw.overtimePerHour, def.overtimePerHour, 0, 10_000_000),
+    attendanceBonus: num(raw.attendanceBonus, def.attendanceBonus, 0, 100_000_000),
+    maxLateDays: num(raw.maxLateDays, def.maxLateDays, 0, 31),
     mealPerMonth: num(raw.mealPerMonth, def.mealPerMonth, 0, 100_000_000),
     insuranceDefault: num(raw.insuranceDefault, def.insuranceDefault),
     allowances: sanitizeAllowanceAmounts(raw.allowances, raw.managerAllowance),

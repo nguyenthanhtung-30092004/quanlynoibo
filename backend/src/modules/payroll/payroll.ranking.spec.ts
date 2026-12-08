@@ -108,7 +108,7 @@ describe('PayrollService.ranking', () => {
         daysInMonth: 30,
         config,
         specialDays: {},
-        staff: staff.map((s) => ({ ...s, entry: entry(), daily: {} })),
+        staff: staff.map((s) => ({ ...s, entry: entry(), daily: {}, leaveDays: [] })),
       }) as never;
     return service;
   }

@@ -54,6 +54,8 @@ export default function MyPayrollPage() {
       lateMinutes: mine ? monthLateMinutes(mine.days) : 0,
       overtimeHours: mine ? monthOvertimeHours(mine.days) : 0,
       holiday: holidayInput(mine?.days, data.specialDays, me.holidayAbsentDays),
+      attendanceDays: mine?.days,
+      excusedDays: [...new Set([...(me.leaveDays ?? []), ...Object.keys(data.specialDays ?? {})])],
     });
   }, [data, me, att]);
 

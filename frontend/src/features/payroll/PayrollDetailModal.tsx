@@ -191,6 +191,14 @@ export function PayrollDetailModal({
           } × ${money(config.overtimePerHour)}đ`}
           tone="teal"
         />
+        {result.attendanceBonus > 0 && (
+          <Stat
+            label="Thưởng chuyên cần"
+            value={`+${money(result.attendanceBonus)}đ`}
+            note="đủ công, không quên quẹt, muộn trong mức cho phép"
+            tone="teal"
+          />
+        )}
         {/* Tiền ăn theo công và tiền ăn tăng ca (cứ đủ 3 giờ tăng ca = 1 công ngày ăn): hai ô riêng */}
         {config.mealPerMonth > 0 && (
           <>

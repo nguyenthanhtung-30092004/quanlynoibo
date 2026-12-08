@@ -34,6 +34,10 @@ export interface PayrollConfig {
   latePenaltyPerMinute: number;
   /** Tăng ca: mỗi giờ tăng ca được bấy nhiêu đồng (0 = không tính) */
   overtimePerHour: number;
+  /** Thưởng chuyên cần: đủ công, không quên quẹt, muộn không quá `maxLateDays` ngày (0 = không thưởng) */
+  attendanceBonus: number;
+  /** Số ngày vào muộn tối đa mà vẫn được thưởng chuyên cần */
+  maxLateDays: number;
   /** Tiền ăn cả tháng khi đi đủ công (0 = không tính); tăng ca đủ 3 giờ được thêm 1 công ngày ăn */
   mealPerMonth: number;
   /** Bảo hiểm trừ vào lương mỗi tháng: không còn tự điền (giữ để đọc công thức cũ) */
@@ -83,6 +87,8 @@ export interface PayrollStaff {
   daily: Record<string, PayrollDay>;
   /** Những ngày đặc biệt có phạt mà người này nghỉ (đăng ký nghỉ hoặc không quẹt máy chấm công) */
   holidayAbsentDays?: string[];
+  /** Ngày nghỉ phép đã đăng ký trong tháng (tính như đủ công khi xét thưởng chuyên cần) */
+  leaveDays?: string[];
 }
 
 export interface PayrollData {

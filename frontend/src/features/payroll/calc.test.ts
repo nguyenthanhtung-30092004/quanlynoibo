@@ -17,6 +17,9 @@ const config: PayrollConfig = {
   overRate: { threshold: 30_000_000, percent: 10 },
   latePenaltyPerMinute: 0,
   overtimePerHour: 0,
+  // 0 để các phép tính khác không bị lẫn thưởng chuyên cần; phần này có bộ test riêng ở cuối file
+  attendanceBonus: 0,
+  maxLateDays: 10,
   // 0 để các phép tính khác không bị lẫn tiền ăn; phần tiền ăn có bộ test riêng bên dưới
   mealPerMonth: 0,
   // 0 để các phép tính khác không bị lẫn khoản bảo hiểm; phần bảo hiểm có bộ test riêng bên dưới
@@ -420,5 +423,53 @@ describe('tiền ăn và tiền ăn tăng ca', () => {
   it('mức tiền ăn để 0 thì không tính cả hai khoản', () => {
     const r = computePayroll({ config, daysInMonth: 31, daily: {}, entry: entry(), overtimeHours: 9 });
     expect(r).toMatchObject({ mealPay: 0, overtimeMealDays: 3, overtimeMealPay: 0 });
+  });
+});
+
+describe('thưởng chuyên cần', () => {
+  const withBonus = { ...config, attendanceBonus: 500_000 };
+  const day = (over: { status?: 'done' | 'auto_out' | 'missing_out'; lateMinutes?: number } = {}) => ({
+    status: over.status ?? ('done' as const),
+    lateMinutes: over.lateMinutes ?? 0,
+    cong: 1,
+  });
+  const calc = (
+    attendanceDays: Record<string, ReturnType<typeof day>> | undefined,
+    workDays = 27,
+    excusedDays?: string[],
+  ) =>
+    computePayroll({ config: withBonus, daysInMonth: 31, daily: {}, entry: entry({ workDays }), attendanceDays, excusedDays });
+
+  it('đủ công, không quên quẹt, không muộn: được thưởng', () => {
+    expect(calc({ '2026-10-01': day() }).attendanceBonus).toBe(500_000);
+  });
+
+  it('muộn đúng 10 ngày vẫn được, 11 ngày thì mất', () => {
+    const late = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`d${i}`, day({ lateMinutes: 5 })]));
+    expect(calc(late(10)).attendanceBonus).toBe(500_000);
+    expect(calc(late(11)).attendanceBonus).toBe(0);
+  });
+
+  it('quên quẹt ra một ngày thì mất thưởng', () => {
+    expect(calc({ a: day(), b: day({ status: 'auto_out' }) }).attendanceBonus).toBe(0);
+    expect(calc({ a: day({ status: 'missing_out' }) }).attendanceBonus).toBe(0);
+  });
+
+  it('thiếu công (nghỉ) thì mất thưởng', () => {
+    expect(calc({ a: day() }, 26).attendanceBonus).toBe(0);
+  });
+
+  it('thiếu công nhưng bù bằng ngày nghỉ phép / lễ thì vẫn được thưởng', () => {
+    expect(calc({ a: day() }, 25, ['2026-10-05', '2026-10-06']).attendanceBonus).toBe(500_000);
+    expect(calc({ a: day() }, 25, ['2026-10-05']).attendanceBonus).toBe(0);
+  });
+
+  it('ngày lễ mà vẫn đi làm thì không tính bù hai lần', () => {
+    expect(calc({ '2026-10-05': day() }, 26, ['2026-10-05']).attendanceBonus).toBe(0);
+  });
+
+  it('không có dữ liệu chấm công thì không thưởng; thưởng cộng vào tổng lương', () => {
+    expect(calc(undefined).attendanceBonus).toBe(0);
+    expect(calc({ a: day() }).total - calc(undefined).total).toBe(500_000);
   });
 });

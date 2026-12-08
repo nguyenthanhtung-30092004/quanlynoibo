@@ -41,6 +41,8 @@ export interface PayrollResult {
   overtimeHours: number;
   /** Tiền tăng ca = số giờ tăng ca × mức mỗi giờ */
   overtimePay: number;
+  /** Thưởng chuyên cần (0 nếu không đủ điều kiện) */
+  attendanceBonus: number;
   /** Tiền ăn 1 công = tiền ăn cả tháng ÷ công chuẩn */
   mealPerDay: number;
   /** Tiền ăn = tiền ăn 1 công × công thực tế */
@@ -144,6 +146,28 @@ export function monthOvertimeHours(days: Record<string, Pick<AttendanceDayCell, 
   return Object.values(days).reduce((sum, d) => sum + Math.max(0, d.overtimeHours ?? 0), 0);
 }
 
+/**
+ * Đủ điều kiện thưởng chuyên cần: đủ công chuẩn, không quên quẹt ra ngày nào và số ngày vào muộn
+ * không quá `maxLateDays`. Ngày nghỉ phép và ngày lễ (`excusedDays`) mà người đó không đi làm được tính như đủ công.
+ * PHẢI khớp `isFullAttendance` ở backend (payroll.calc.ts).
+ */
+export function isFullAttendance(input: {
+  days: Record<string, Pick<AttendanceDayCell, 'status' | 'lateMinutes' | 'cong'>>;
+  workDays: number;
+  standardDays: number;
+  maxLateDays: number;
+  /** Các ngày (YYYY-MM-DD) nghỉ phép hoặc ngày lễ */
+  excusedDays?: string[];
+}): boolean {
+  const excused = new Set(input.excusedDays ?? []);
+  const covered = [...excused].filter((day) => (input.days[day]?.cong ?? 0) <= 0).length;
+  if (input.workDays + covered < input.standardDays) return false;
+  const cells = Object.values(input.days);
+  const forgot = cells.some((d) => d.status === 'auto_out' || d.status === 'missing_out');
+  const lateDays = cells.filter((d) => d.lateMinutes > 0).length;
+  return !forgot && lateDays <= input.maxLateDays;
+}
+
 /** Công chuẩn = số ngày trong tháng − offset (31 → 27, 30 → 26, 29 → 25, 28 → 24) */
 export function standardDays(daysInMonth: number, offset: number): number {
   return Math.max(1, daysInMonth - offset);
@@ -176,6 +200,10 @@ export function computePayroll(input: {
   overtimeHours?: number;
   /** Ngày đặc biệt: công / giờ tăng ca cộng thêm và tiền phạt nghỉ */
   holiday?: HolidayInput;
+  /** Chấm công từng ngày, để xét thưởng chuyên cần; không truyền thì không có thưởng */
+  attendanceDays?: Record<string, Pick<AttendanceDayCell, 'status' | 'lateMinutes' | 'cong'>>;
+  /** Ngày nghỉ phép + ngày lễ của người đó trong tháng, tính như đủ công khi xét thưởng chuyên cần */
+  excusedDays?: string[];
 }): PayrollResult {
   const { config, daysInMonth, daily, entry } = input;
   const lateMinutes = Math.max(0, Math.round(input.lateMinutes ?? 0));
@@ -217,6 +245,18 @@ export function computePayroll(input: {
 
   const overtimePay = Math.round((overtimeHours + holidayOvertimeHours) * Math.max(0, config.overtimePerHour));
 
+  const attendanceBonus =
+    input.attendanceDays &&
+    isFullAttendance({
+      days: input.attendanceDays,
+      workDays,
+      standardDays: std,
+      maxLateDays: config.maxLateDays,
+      excusedDays: input.excusedDays,
+    })
+      ? Math.max(0, config.attendanceBonus)
+      : 0;
+
   // Tiền ăn: chia theo công như lương cứng; tăng ca cộng dồn cả tháng, đủ 3 giờ thêm 1 công ngày ăn (phần lẻ bỏ)
   const mealPerDay = Math.max(0, config.mealPerMonth ?? 0) / std;
   const mealPay = Math.round(mealPerDay * workDays);
@@ -247,6 +287,7 @@ export function computePayroll(input: {
     overBonus -
     latePenalty +
     overtimePay +
+    attendanceBonus +
     mealPay +
     overtimeMealPay +
     allowanceTotal +
@@ -272,6 +313,7 @@ export function computePayroll(input: {
     latePenalty,
     overtimeHours,
     overtimePay,
+    attendanceBonus,
     mealPerDay: Math.round(mealPerDay),
     mealPay,
     overtimeMealDays,

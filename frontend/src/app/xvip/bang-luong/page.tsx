@@ -250,6 +250,8 @@ export default function PayrollPage() {
       overtimeHours: overtimeById.get(s.id) ?? 0,
       // Ngày đặc biệt (cài trên lịch nghỉ): nhân hệ số công / tăng ca, phạt nếu nghỉ
       holiday: holidayInput(attDaysById.get(s.id), data?.specialDays, s.holidayAbsentDays),
+      attendanceDays: attDaysById.get(s.id),
+      excusedDays: [...new Set([...(s.leaveDays ?? []), ...Object.keys(data?.specialDays ?? {})])],
     });
 
   // Thứ tự dòng: tổng lương cao nhất lên đầu, tính theo số ĐÃ LƯU (không theo số đang sửa dở),

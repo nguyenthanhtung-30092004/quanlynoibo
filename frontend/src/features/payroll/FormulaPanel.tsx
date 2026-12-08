@@ -24,6 +24,8 @@ export const DEFAULT_CONFIG: PayrollConfig = {
   overRate: { threshold: 30_000_000, percent: 10 },
   latePenaltyPerMinute: 25_000,
   overtimePerHour: 25_000,
+  attendanceBonus: 500_000,
+  maxLateDays: 10,
   mealPerMonth: 600_000,
   insuranceDefault: 567_000,
   allowances: { manager: 1_000_000, training: 1_000_000, posting: 1_000_000 },
@@ -484,6 +486,42 @@ export function FormulaPanel({
                   ariaLabel="Tiền ăn cả tháng"
                   value={config.mealPerMonth}
                   onChange={(mealPerMonth) => set({ mealPerMonth })}
+                />
+              </Field>
+            </div>
+          </Rule>
+
+          {/* 12. Thưởng chuyên cần */}
+          <Rule
+            no={12}
+            title="Thưởng chuyên cần"
+            desc="Đi đủ công chuẩn của tháng (ngày nghỉ phép và ngày lễ tính như đủ công), không quên quẹt vân tay ra ngày nào và số ngày vào muộn không quá mức cho phép thì được cộng khoản thưởng này. Để 0 là không thưởng."
+            example={
+              config.attendanceBonus > 0 ? (
+                <>
+                  Đi đủ {std} công, không quên quẹt, muộn tối đa {config.maxLateDays} ngày:{' '}
+                  <b>+{vnd(config.attendanceBonus)}</b> cộng vào tổng lương.
+                </>
+              ) : (
+                <>Đang để 0đ nên chưa thưởng chuyên cần.</>
+              )
+            }
+          >
+            <div className="grid max-w-xl gap-3 sm:grid-cols-2">
+              <Field label="Tiền thưởng chuyên cần" unit="đ / tháng">
+                <MoneyInput
+                  className="!h-10"
+                  ariaLabel="Tiền thưởng chuyên cần"
+                  value={config.attendanceBonus}
+                  onChange={(attendanceBonus) => set({ attendanceBonus })}
+                />
+              </Field>
+              <Field label="Số ngày muộn tối đa" unit="ngày / tháng">
+                <MoneyInput
+                  className="!h-10"
+                  ariaLabel="Số ngày vào muộn tối đa để được thưởng chuyên cần"
+                  value={config.maxLateDays}
+                  onChange={(maxLateDays) => set({ maxLateDays })}
                 />
               </Field>
             </div>

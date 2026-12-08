@@ -6,6 +6,7 @@ export interface PayslipLine {
   detail: number | string | null; // cột giữa
   amount: number | null; // cột tiền, số âm = khoản trừ
   highlight?: boolean; // dòng tổng thì tô màu vàng
+  keep?: boolean; // luôn hiện dù tiền = 0
 }
 
 /** Lấy tiền của một phụ cấp (manager / training / posting), không có thì lấy 0 */
@@ -18,12 +19,13 @@ export function payslipLines(r: PayrollResult): PayslipLine[] {
   // Tổng lương = số trước khi trừ, nên công ngược các khoản trừ vào "thực nhận"
   const tongLuong = r.total + r.insurance + r.latePenalty + r.advance + phat;
 
-  return [
-    { label: 'Ngày Công', detail: r.workDays, amount: r.baseSalary },
-    { label: 'Doanh Số', detail: r.commission, amount: r.overBonus },
+  const lines: PayslipLine[] = [
+    { label: 'Ngày Công', detail: r.workDays, amount: r.baseSalary, keep: true },
+    { label: 'Doanh Số', detail: r.commission, amount: r.overBonus, keep: true },
     { label: 'Thưởng Đạt Doanh Số', detail: null, amount: r.monthlyBonus },
     { label: 'Thưởng Ngày', detail: null, amount: r.dailyBonus },
     { label: 'Tăng Ca', detail: null, amount: r.overtimePay },
+    { label: 'Thưởng chuyên cần', detail: null, amount: r.attendanceBonus },
     { label: 'Tiền ăn ngày công', detail: null, amount: r.mealPay },
     { label: 'Tiền ăn tăng ca', detail: null, amount: r.overtimeMealPay },
     { label: 'Lương Cứng', detail: r.base, amount: null },
@@ -55,6 +57,8 @@ export function payslipLines(r: PayrollResult): PayslipLine[] {
       highlight: true,
     },
   ];
+
+  return lines.filter((l) => l.keep || l.highlight || l.amount === null || l.amount !== 0);
 }
 
 const thin = { style: 'thin' as const };
