@@ -59,14 +59,38 @@ export function payslipLines(r: PayrollResult): PayslipLine[] {
 
 const thin = { style: 'thin' as const };
 const BORDER = { top: thin, left: thin, bottom: thin, right: thin };
-const YELLOW = {
+const solid = (argb: string) => ({
   type: 'pattern' as const,
   pattern: 'solid' as const,
-  fgColor: { argb: 'FFFFFF00' },
-};
+  fgColor: { argb },
+});
+const YELLOW = solid('FFFFFF00');
+const GREEN = solid('FF92D050'); // nền ô tên nhân viên, giống mẫu
 const MONEY = '#,##0 "₫"'; // 14139200 hiện thành 14.139.200 ₫
-const PER_ROW = 3; // mỗi hàng ngang 3 phiếu
-const WIDTHS = [26, 14, 16, 3]; // 3 cột phiếu + 1 cột trống ngăn cách
+const WIDTHS = [28, 16, 18]; // cột tên dòng | cột giữa | cột tiền
+
+/**
+ * Tên sheet theo tên nhân viên. Excel bắt buộc: tối đa 31 ký tự, không có \ / ? * [ ] :
+ * và không trùng nhau (không phân biệt hoa thường), nên hai người trùng tên thì thêm " (2)", " (3)"...
+ */
+export function sheetNames(names: string[]): string[] {
+  const used = new Set<string>();
+  return names.map((raw) => {
+    const base =
+      raw
+        .replace(/[\/?*[\]:]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 31) || 'Nhân viên';
+    let name = base;
+    for (let n = 2; used.has(name.toLowerCase()); n++) {
+      const suffix = ` (${n})`;
+      name = base.slice(0, 31 - suffix.length) + suffix;
+    }
+    used.add(name.toLowerCase());
+    return name;
+  });
+}
 
 export async function exportPayslips(
   month: string,
@@ -75,28 +99,30 @@ export async function exportPayslips(
   // Chỉ tải thư viện khi bấm nút, để trang không nặng thêm lúc mở
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
-  const [y, m] = month.split('-');
-  const ws = wb.addWorksheet(`Lương T${Number(m)}-${y}`);
+  const names = sheetNames(people.map((p) => p.name));
 
+  // Mỗi nhân viên một sheet, tên sheet là tên nhân viên
   people.forEach((p, i) => {
-    const lines = payslipLines(p.result);
-    // Vị trí góc trên-trái của phiếu thứ i
-    const top = 1 + Math.floor(i / PER_ROW) * (lines.length + 2);
-    const left = 1 + (i % PER_ROW) * 4;
+    const ws = wb.addWorksheet(names[i]);
+    WIDTHS.forEach((w, col) => {
+      ws.getColumn(col + 1).width = w;
+    });
 
-    // Dòng tên: gộp 3 ô làm một
-    ws.mergeCells(top, left, top, left + 2);
-    const title = ws.getCell(top, left);
+    // Dòng 1: tên nhân viên, gộp 3 ô, nền xanh
+    ws.mergeCells(1, 1, 1, 3);
+    const title = ws.getCell(1, 1);
     title.value = p.name;
-    title.font = { bold: true };
-    title.alignment = { horizontal: 'center' };
+    title.font = { bold: true, size: 12 };
+    title.alignment = { horizontal: 'center', vertical: 'middle' };
+    title.fill = GREEN;
     title.border = BORDER;
+    ws.getRow(1).height = 22;
 
-    lines.forEach((line, j) => {
-      const row = top + 1 + j;
-      const a = ws.getCell(row, left); // tên dòng
-      const b = ws.getCell(row, left + 1); // cột giữa
-      const c = ws.getCell(row, left + 2); // số tiền
+    payslipLines(p.result).forEach((line, j) => {
+      const row = 2 + j;
+      const a = ws.getCell(row, 1); // tên dòng
+      const b = ws.getCell(row, 2); // cột giữa
+      const c = ws.getCell(row, 3); // số tiền
 
       a.value = line.label;
       b.value = line.detail;
@@ -104,8 +130,9 @@ export async function exportPayslips(
       b.numFmt = '#,##0';
       c.numFmt = MONEY;
       a.alignment = b.alignment = { horizontal: 'center', vertical: 'middle' };
-      c.alignment = { horizontal: 'right' };
+      c.alignment = { horizontal: 'right', vertical: 'middle' };
       a.border = b.border = c.border = BORDER;
+      ws.getRow(row).height = 20;
 
       if (line.highlight) {
         a.font = { bold: true };
@@ -114,10 +141,6 @@ export async function exportPayslips(
       }
     });
   });
-
-  for (let col = 1; col <= PER_ROW * 4; col++) {
-    ws.getColumn(col).width = WIDTHS[(col - 1) % 4];
-  }
 
   // Tạo file và cho trình duyệt tải về
   const buffer = await wb.xlsx.writeBuffer();
