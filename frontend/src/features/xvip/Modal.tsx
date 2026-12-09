@@ -15,12 +15,15 @@ export function Modal({
   onClose,
   children,
   size = 'md',
+  headerExtra,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   /** md: hộp nhỏ (xác nhận...); xl: form rộng cho màn hình máy tính */
   size?: 'md' | 'xl';
+  /** Nội dung nổi bật đặt trên thanh tiêu đề, giữa tên hộp thoại và nút đóng (vd. cảnh báo) */
+  headerExtra?: ReactNode;
 }) {
   const [mounted, setMounted] = useState(false);
   // onClose thường là hàm tạo mới mỗi lần render; giữ qua ref để không gắn lại sự kiện liên tục
@@ -62,6 +65,7 @@ export function Modal({
               {title}
             </h2>
           </div>
+          {headerExtra && <div className="min-w-0 flex-1">{headerExtra}</div>}
           <button type="button" onClick={onClose} aria-label="Đóng" className="btn-3d-mini shrink-0">
             <X size={18} weight="bold" />
           </button>

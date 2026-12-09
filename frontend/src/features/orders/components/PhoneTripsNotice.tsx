@@ -11,21 +11,42 @@ const TD = 'px-2.5 py-1.5';
 
 /**
  * Hiện ngay dưới ô số điện thoại:
- * - Cảnh báo: hôm nay (ngày lên đơn) số này đã được tạo đơn nào, chỉ ghi mã đơn, số và tuyến.
  * - Bảng gợi ý: các vé (cả vé đã đi) khớp số đang gõ (mọi nhân viên nhập).
  * Có `onPick` (đang tạo vé mới) thì bấm vào một dòng để điền sẵn các ô.
  * Vé trùng đúng chuyến đang chọn tô đỏ và nút Lưu bị khóa (form tự xử lý).
  */
+/** Cảnh báo đặt trên thanh tiêu đề hộp thoại: hôm nay (ngày lên đơn) đã tạo đơn cho đúng số đang gõ. */
+export function TodayOrderWarning({ trips, phone }: { trips: PhoneTrip[]; phone: string }) {
+  const typedKey = phoneKeyOf(phone);
+  const today = getVnToday();
+  const list = trips.filter((t) => t.order?.entryDate === today && phoneKeyOf(t.phone) === typedKey);
+  if (list.length === 0) return null;
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-1.5 rounded-lg bg-red-600 px-2.5 py-1 text-xs font-black text-white shadow-sm"
+    >
+      <WarningCircle size={16} weight="fill" className="mt-px shrink-0" />
+      <span className="min-w-0">
+        {'HÔM NAY ĐÃ TẠO ĐƠN CHO SỐ NÀY: '}
+        {list.map((t, i) => (
+          <span key={t.id} className="font-bold">
+            {i > 0 && ' | '}
+            {formatOrderCode(t.id)} · {t.phone} · {t.routeName ?? 'Tuyến?'}
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
 export function PhoneTripsNotice({
   trips,
   duplicate,
-  phone,
   onPick,
 }: {
   trips: PhoneTrip[];
   duplicate: PhoneTrip | null;
-  /** Số đang gõ: cảnh báo "hôm nay đã tạo đơn" chỉ tính vé đúng số này, không tính vé chỉ khớp đầu số */
-  phone: string;
   onPick?: (order: Order) => void;
 }) {
   if (trips.length === 0) return null;
@@ -43,9 +64,6 @@ export function PhoneTripsNotice({
     return true;
   });
   const canPick = !!onPick;
-  const typedKey = phoneKeyOf(phone);
-  const today = getVnToday();
-  const createdToday = trips.filter((t) => t.order?.entryDate === today && phoneKeyOf(t.phone) === typedKey);
 
   return (
     <div
@@ -53,9 +71,7 @@ export function PhoneTripsNotice({
       className={`overflow-hidden rounded-lg border text-xs ${
         duplicate
           ? 'border-red-300 dark:border-red-800'
-          : createdToday.length > 0
-            ? 'border-amber-300 dark:border-amber-800'
-            : 'border-slate-200 dark:border-slate-700'
+          : 'border-slate-200 dark:border-slate-700'
       }`}
     >
       {duplicate && (
@@ -66,29 +82,6 @@ export function PhoneTripsNotice({
           </span>
         </p>
       )}
-      {createdToday.length > 0 && (
-        <div className="bg-amber-50 px-2 py-1.5 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          <p className="flex items-start gap-1.5 font-bold">
-            <WarningCircle size={15} weight="fill" className="mt-px shrink-0" />
-            <span>Cảnh báo: hôm nay đã tạo đơn cho số này</span>
-          </p>
-          <ul className="mt-0.5 space-y-0.5 pl-5 font-semibold">
-            {createdToday.map((t) => (
-              <li key={t.id}>
-                <span className="font-mono font-bold">{formatOrderCode(t.id)}</span>
-                {' · '}
-                <span className="tnum font-mono">{t.phone}</span>
-                {' · '}
-                {t.routeName ?? 'Tuyến?'}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <p className="bg-slate-50 px-2.5 py-1.5 font-bold text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
-        {`Gợi ý theo số này (${shown.length})${canPick ? ' · bấm một dòng để điền sẵn vào form' : ''}`}
-      </p>
-
       <div className="max-h-56 overflow-auto">
         <table className="w-full border-t border-slate-200 dark:border-slate-700">
           <thead className="sticky top-0 bg-slate-100 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">

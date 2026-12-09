@@ -20,7 +20,7 @@ import { getVnToday } from '@/lib/time';
 import { parseOrderText } from '../parse-order-text';
 import { usePhoneTrips } from '../hooks';
 import { findDuplicateTrip } from '../phone-duplicate';
-import { PhoneTripsNotice } from './PhoneTripsNotice';
+import { PhoneTripsNotice, TodayOrderWarning } from './PhoneTripsNotice';
 import { partnersApi } from '@/features/partners/api';
 import type { Route } from '@/features/routes/types';
 import type { User } from '@/features/users/types';
@@ -889,6 +889,7 @@ export function OrderFormModal({
       }
       onClose={onClose}
       size="xl"
+      headerExtra={<TodayOrderWarning trips={phoneTrips} phone={formState.phone} />}
     >
       <div className="xv-form-swap">
       <form
@@ -942,7 +943,6 @@ export function OrderFormModal({
                     <PhoneTripsNotice
                       trips={phoneTrips}
                       duplicate={duplicateTrip}
-                      phone={formState.phone}
                       onPick={editingId ? undefined : pickPhoneTrip}
                     />
                   </div>
