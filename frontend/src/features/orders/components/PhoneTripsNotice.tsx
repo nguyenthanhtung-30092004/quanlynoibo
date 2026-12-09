@@ -32,7 +32,7 @@ export function TodayOrderWarning({ trips, phone }: { trips: PhoneTrip[]; phone:
         {list.map((t, i) => (
           <span key={t.id} className="font-bold">
             {i > 0 && ' | '}
-            {formatOrderCode(t.id)} · {t.phone} · {t.routeName ?? 'Tuyến?'}
+            {t.phone} · {t.routeName ?? 'Tuyến?'}
           </span>
         ))}
       </span>
