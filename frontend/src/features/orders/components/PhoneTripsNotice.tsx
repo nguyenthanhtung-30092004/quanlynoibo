@@ -1,6 +1,6 @@
 'use client';
 
-import { Info, WarningCircle } from '@phosphor-icons/react';
+import { WarningCircle } from '@phosphor-icons/react';
 import { formatOrderCode, formatVND } from '@/lib/format';
 import type { Order, PhoneTrip } from '../types';
 
@@ -34,9 +34,7 @@ export function PhoneTripsNotice({
   onPick?: (order: Order) => void;
 }) {
   if (trips.length === 0) return null;
-  // Vé trùng luôn nằm trong danh sách hiện ra, dù xếp sau 5 vé đầu
-  const first = trips.slice(0, 5);
-  const shown = duplicate && !first.some((t) => t.id === duplicate.id) ? [duplicate, ...first.slice(0, 4)] : first;
+  const shown = trips;
   const canPick = !!onPick;
 
   return (
@@ -45,31 +43,27 @@ export function PhoneTripsNotice({
       className={`overflow-hidden rounded-lg border text-xs ${
         duplicate
           ? 'border-red-300 dark:border-red-800'
-          : 'border-slate-200 dark:border-slate-700'
+          : 'border-amber-300 dark:border-amber-800'
       }`}
     >
       <p
         className={`flex items-start gap-1.5 px-2 py-1.5 font-bold ${
           duplicate
             ? 'bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200'
-            : 'bg-slate-50 text-slate-700 dark:bg-slate-800/60 dark:text-slate-200'
+            : 'bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
         }`}
       >
-        {duplicate ? (
-          <WarningCircle size={15} weight="fill" className="mt-px shrink-0" />
-        ) : (
-          <Info size={15} weight="fill" className="mt-px shrink-0" />
-        )}
+        <WarningCircle size={15} weight="fill" className="mt-px shrink-0" />
         <span>
           {duplicate
             ? `Trùng vé ${formatOrderCode(duplicate.id)}: khách này đã có vé đúng chuyến này. Không lưu được vé mới, hãy mở vé ${formatOrderCode(duplicate.id)} để sửa (thêm ghế, đổi giá...).`
-            : `Tìm thấy ${trips.length} vé sắp đi.${canPick ? ' Bấm vào một dòng để điền sẵn vào form.' : ' Kiểm tra kỹ để không nhập trùng.'}`}
+            : `Cảnh báo: số điện thoại này đã có ${trips.length} vé sắp đi. Kiểm tra kỹ để không nhập trùng.${canPick ? ' Bấm vào một dòng để điền sẵn vào form.' : ''}`}
         </span>
       </p>
 
-      <div className="overflow-x-auto">
+      <div className="max-h-56 overflow-auto">
         <table className="w-full min-w-[34rem] border-t border-slate-200 dark:border-slate-700">
-          <thead className="bg-slate-100/70 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-800/40 dark:text-slate-400">
+          <thead className="sticky top-0 bg-slate-100 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
             <tr>
               <th className={TH}>Mã</th>
               <th className={TH}>SĐT</th>
@@ -129,11 +123,6 @@ export function PhoneTripsNotice({
           </tbody>
         </table>
       </div>
-      {trips.length > shown.length && (
-        <p className="border-t border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
-          … và {trips.length - shown.length} vé khác
-        </p>
-      )}
     </div>
   );
 }
