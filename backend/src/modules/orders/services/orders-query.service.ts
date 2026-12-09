@@ -172,17 +172,23 @@ export class OrdersQueryService {
       excludeId?: number;
       fromDate?: string;
       trip?: { routeId: number; departureDate: string; departureTime: string };
+      /** Gợi ý khi đang gõ dở: khớp theo đầu số (từ 3 chữ số) thay vì khớp đúng cả số */
+      prefix?: boolean;
       limit?: number;
     } = {},
   ): Promise<PhoneTrip[]> {
-    if (phoneKeyOf(phone).length < 9) return [];
+    const key = phoneKeyOf(phone);
+    if (key.length < (opts.prefix ? 3 : 9)) return [];
     const qb = this.orderRepository
       .createQueryBuilder('o')
       .leftJoin('o.route', 'route')
       .leftJoin('o.createdBy', 'staff')
       .select(['o', 'route.id', 'route.name', 'staff.id', 'staff.fullName'])
       .where('o.cancelledAt IS NULL')
-      .andWhere('o.phoneKey = normalize_phone(:phone)', { phone });
+      .andWhere(
+        opts.prefix ? "o.phoneKey LIKE normalize_phone(:phone) || '%'" : 'o.phoneKey = normalize_phone(:phone)',
+        { phone },
+      );
     if (opts.excludeId) qb.andWhere('o.id <> :excludeId', { excludeId: opts.excludeId });
     if (opts.fromDate) qb.andWhere('o.departureDate >= :fromDate', { fromDate: opts.fromDate });
     if (opts.trip) {
@@ -207,6 +213,7 @@ export class OrdersQueryService {
       vehicleCount: o.vehicleCount,
       sellPrice: o.sellPrice,
       customerName: o.customerName,
+      phone: o.phone,
       staffName: o.createdBy?.fullName ?? null,
       createdAt: new Date(o.createdAt).toISOString(),
       order: toOrderView(o),

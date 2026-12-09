@@ -13,6 +13,7 @@ const trip = (over: Partial<PhoneTrip> = {}): PhoneTrip => ({
   vehicleCount: 0,
   sellPrice: 500_000,
   customerName: 'Lan',
+  phone: '0912345678',
   staffName: 'Hoa',
   createdAt: '2026-12-06T07:32:00Z',
   ...over,
@@ -43,6 +44,11 @@ describe('findDuplicateTrip', () => {
   it('chưa chọn đủ chuyến thì chưa báo trùng', () => {
     expect(findDuplicateTrip([trip()], { ...form, routeId: 0 })).toBeNull();
     expect(findDuplicateTrip([trip()], { ...form, departureTime: '' })).toBeNull();
+  });
+
+  it('gõ dở số: vé của số khác (chỉ khớp đầu số) không tính là trùng', () => {
+    expect(findDuplicateTrip([trip()], { ...form, phone: '0912' })).toBeNull();
+    expect(findDuplicateTrip([trip()], { ...form, phone: '091 234 5678' })?.id).toBe(77);
   });
 
   it('gửi hàng không tính trùng', () => {

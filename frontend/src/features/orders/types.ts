@@ -42,6 +42,7 @@ export interface PhoneTrip {
   vehicleCount: number;
   sellPrice: number;
   customerName: string | null;
+  phone: string;
   staffName: string | null;
   createdAt: string;
   /** Toàn bộ vé: chọn thì form điền sẵn các ô */

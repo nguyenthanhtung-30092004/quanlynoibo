@@ -456,6 +456,7 @@ export function OrderFormModal({
     setFormState((p) => ({
       ...p,
       customerName: o.customerName ?? '',
+      phone: o.phone,
       routeId: o.route?.id ?? 0,
       partner: o.partner ?? '',
       vehicleType: o.vehicleType ?? '',

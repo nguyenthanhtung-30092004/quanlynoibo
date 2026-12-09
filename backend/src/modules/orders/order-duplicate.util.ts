@@ -13,6 +13,7 @@ export interface PhoneTrip {
   vehicleCount: number;
   sellPrice: number;
   customerName: string | null;
+  phone: string;
   staffName: string | null;
   createdAt: string;
   /** Toàn bộ vé, để form tạo vé mới điền sẵn các ô khi nhân viên chọn */

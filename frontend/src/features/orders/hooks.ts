@@ -66,7 +66,7 @@ export function usePhoneTrips(phone: string, excludeId?: number) {
   return useQuery({
     queryKey: ['orders', 'phone-trips', key, excludeId ?? null] as const,
     queryFn: ({ signal }) => ordersApi.phoneTrips(debounced, excludeId, signal),
-    enabled: key.length >= 9,
+    enabled: key.length >= 3,
     // Luôn lấy mới: nhân viên khác có thể vừa nhập vé cho cùng khách
     staleTime: 0,
   });

@@ -230,6 +230,6 @@ export class OrdersService {
 
   /** Vé từ hôm nay trở đi của cùng số điện thoại (mọi nhân viên), để báo nhập trùng khi đang nhập số */
   async phoneTrips(phone: string, excludeId?: number): Promise<PhoneTrip[]> {
-    return this.queryService.findPhoneTrips(phone, { excludeId, fromDate: getBusinessDate() });
+    return this.queryService.findPhoneTrips(phone, { excludeId, fromDate: getBusinessDate(), prefix: true });
   }
 }

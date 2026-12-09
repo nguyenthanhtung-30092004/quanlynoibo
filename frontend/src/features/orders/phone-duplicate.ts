@@ -25,14 +25,17 @@ function normalizeTime(time: string): string {
  */
 export function findDuplicateTrip(
   trips: PhoneTrip[] | undefined,
-  form: { routeId: number; departureDate: string; departureTime: string; vehicleType: string },
+  form: { phone?: string; routeId: number; departureDate: string; departureTime: string; vehicleType: string },
 ): PhoneTrip | null {
   if (!trips?.length || form.vehicleType.trim() === GOODS) return null;
   if (!form.routeId || !form.departureDate || !form.departureTime.trim()) return null;
   const time = normalizeTime(form.departureTime);
+  // Danh sách gợi ý khớp theo đầu số, nên chỉ vé đúng số đã gõ mới tính là trùng
+  const key = form.phone === undefined ? null : phoneKeyOf(form.phone);
   return (
     trips.find(
       (t) =>
+        (key === null || phoneKeyOf(t.phone) === key) &&
         (t.vehicleType ?? '').trim() !== GOODS &&
         t.routeId === form.routeId &&
         t.departureDate === form.departureDate &&

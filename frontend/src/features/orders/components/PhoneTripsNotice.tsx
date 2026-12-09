@@ -68,7 +68,7 @@ export function PhoneTripsNotice({
         <p className="leading-snug">
           {duplicate
             ? `Trùng vé ${formatOrderCode(duplicate.id)}: khách này đã có vé đúng chuyến này. Không lưu được vé mới, hãy mở vé ${formatOrderCode(duplicate.id)} để sửa (thêm ghế, đổi giá...).`
-            : `Khách này có ${trips.length} vé sắp đi.${canPick ? ' Bấm vào một vé để điền sẵn thông tin vào form.' : ' Kiểm tra kỹ để không nhập trùng.'}`}
+            : `Tìm thấy ${trips.length} vé sắp đi.${canPick ? ' Bấm vào một vé để điền sẵn số điện thoại và thông tin vào form.' : ' Kiểm tra kỹ để không nhập trùng.'}`}
         </p>
       </div>
 
@@ -80,6 +80,7 @@ export function PhoneTripsNotice({
           const body = (
             <>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="tnum font-mono text-xs font-bold text-slate-600 dark:text-slate-300">{t.phone}</span>
                 <span
                   className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-black ${
                     isDup
