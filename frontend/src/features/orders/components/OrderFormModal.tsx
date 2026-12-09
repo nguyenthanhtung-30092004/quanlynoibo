@@ -942,6 +942,7 @@ export function OrderFormModal({
                     <PhoneTripsNotice
                       trips={phoneTrips}
                       duplicate={duplicateTrip}
+                      phone={formState.phone}
                       onPick={editingId ? undefined : pickPhoneTrip}
                     />
                   </div>

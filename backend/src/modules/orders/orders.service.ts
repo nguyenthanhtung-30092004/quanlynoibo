@@ -19,7 +19,6 @@ import { MessageChannel } from './messaging/message.types.js';
 import { MessagingService } from './messaging/messaging.service.js';
 import type { UnlistedPartnerSummary } from './order-partner.util.js';
 import type { PhoneTrip } from './order-duplicate.util.js';
-import { getBusinessDate } from './order-time-lock.js';
 import { OrderFilterBuilder } from './filters/order-filter.builder.js';
 import { OrdersQueryService } from './services/orders-query.service.js';
 import { OrdersCommandService } from './services/orders-command.service.js';
@@ -230,6 +229,6 @@ export class OrdersService {
 
   /** Vé từ hôm nay trở đi của cùng số điện thoại (mọi nhân viên), để báo nhập trùng khi đang nhập số */
   async phoneTrips(phone: string, excludeId?: number): Promise<PhoneTrip[]> {
-    return this.queryService.findPhoneTrips(phone, { excludeId, fromDate: getBusinessDate(), prefix: true });
+    return this.queryService.findPhoneTrips(phone, { excludeId, prefix: true, limit: 100 });
   }
 }

@@ -197,9 +197,10 @@ export class OrdersQueryService {
         .andWhere('o.departureTime = :departureTime', { departureTime: opts.trip.departureTime });
     }
     const rows = await qb
-      .orderBy('o.departureDate', 'ASC')
-      .addOrderBy('o.departureTime', 'ASC')
-      .addOrderBy('o.id', 'ASC')
+      // Vé mới nhất lên đầu (gợi ý khi gõ số lấy cả vé đã đi)
+      .orderBy('o.departureDate', 'DESC')
+      .addOrderBy('o.departureTime', 'DESC')
+      .addOrderBy('o.id', 'DESC')
       .take(opts.limit ?? 20)
       .getMany();
     return rows.map((o) => ({
