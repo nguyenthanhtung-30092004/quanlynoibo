@@ -34,7 +34,8 @@ type FieldKey =
 /** Tên cột (đã bỏ dấu, bỏ khoảng trắng, chữ thường) mà mỗi trường chấp nhận */
 const HEADER_ALIASES: Record<FieldKey, string[]> = {
   phone: ['sodienthoai', 'sdt', 'dienthoai'],
-  quantity: ['soluong', 'soghe', 'soluongghe', 'soluongve', 'tongsove'],
+  // "SL VÉ" đứng trước "SỐ GHẾ": file nhà xe ghi vị trí ghế (8, 9...) ở "SỐ GHẾ" còn số vé thật ở "SL VÉ"
+  quantity: ['slve', 'soluongve', 'tongsove', 'soluong', 'soghe', 'soluongghe'],
   status: ['trangthaive', 'trangthai'],
   customer: ['tenkhach', 'tenkhachhang', 'khachhang', 'khach', 'tennguoidi'],
   route: ['tuyendi', 'tuyenduong', 'tuyen'],
@@ -115,19 +116,40 @@ function isCancelledStatus(statusText: string): boolean {
   return normalizeKey(statusText).includes('huy');
 }
 
-/** Tìm dòng tiêu đề trong các dòng đầu file: chỉ bắt buộc tìm thấy cột số điện thoại */
+/** Các cột mà một dòng tiêu đề khớp được, kèm thứ tự ưu tiên của tên cột trong HEADER_ALIASES */
+function matchHeaderRow(row: ExcelJS.Row | undefined): Map<FieldKey, { col: number; rank: number }> {
+  const found = new Map<FieldKey, { col: number; rank: number }>();
+  row?.eachCell({ includeEmpty: false }, (cell, col) => {
+    const key = normalizeKey(cellText(cell.value));
+    if (!key) return;
+    for (const [field, aliases] of Object.entries(HEADER_ALIASES) as [FieldKey, string[]][]) {
+      const rank = aliases.indexOf(key);
+      const best = found.get(field);
+      if (rank >= 0 && (!best || rank < best.rank)) found.set(field, { col, rank });
+    }
+  });
+  return found;
+}
+
+/**
+ * Tìm dòng tiêu đề trong các dòng đầu file: chỉ bắt buộc tìm thấy cột số điện thoại.
+ * Tiêu đề có thể gồm 2 dòng (vd "THU VÀO" gộp ô phía trên, "Đã Cọc" nằm ở dòng ngay dưới): cột nào
+ * dòng trên chưa có thì lấy ở dòng dưới, khi đó dữ liệu bắt đầu sau dòng dưới.
+ */
 function findHeader(head: Map<number, ExcelJS.Row>): { headerRow: number; columns: Map<FieldKey, number> } | null {
   const maxRow = Math.max(0, ...head.keys());
   for (let r = 1; r <= Math.min(HEADER_SEARCH_ROWS, maxRow); r++) {
-    const found = new Map<FieldKey, number>();
-    head.get(r)?.eachCell({ includeEmpty: false }, (cell, col) => {
-      const key = normalizeKey(cellText(cell.value));
-      if (!key) return;
-      for (const [field, aliases] of Object.entries(HEADER_ALIASES) as [FieldKey, string[]][]) {
-        if (aliases.includes(key) && !found.has(field)) found.set(field, col);
-      }
-    });
-    if (found.has('phone')) return { headerRow: r, columns: found };
+    const top = matchHeaderRow(head.get(r));
+    if (!top.has('phone')) continue;
+    const columns = new Map<FieldKey, number>();
+    for (const [field, { col }] of top) columns.set(field, col);
+    let headerRow = r;
+    for (const [field, { col }] of matchHeaderRow(head.get(r + 1))) {
+      if (columns.has(field)) continue;
+      columns.set(field, col);
+      headerRow = r + 1;
+    }
+    return { headerRow, columns };
   }
   return null;
 }

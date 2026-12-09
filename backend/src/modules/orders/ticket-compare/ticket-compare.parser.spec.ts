@@ -153,6 +153,24 @@ describe('file đối chiếu công nợ nhà xe (nhiều sheet, cột Ngày / S
   });
 });
 
+describe('file nhà xe tiêu đề 2 dòng (THU VÀO gộp ô, "Đã Cọc" ở dòng dưới)', () => {
+  it('lấy được cột Đã Cọc ở dòng tiêu đề phụ và đếm vé theo SL VÉ chứ không theo SỐ GHẾ', async () => {
+    const buffer = await workbookBuffer([
+      ['DOANH THU ĐẠI LÝ THÁNG 10'],
+      ['ĐẠI LÝ: XVIP'],
+      ['NGÀY', 'TUYẾN', null, 'TÊN KHÁCH HÀNG', 'SỐ ĐIỆN THOẠI', 'SỐ GHẾ', 'SL VÉ', 'THU VÀO', null],
+      [null, 'V-HN', 'HN-V', null, null, null, null, 'NHÀ XE THU', 'Đã Cọc'],
+      [new Date(Date.UTC(2026, 9, 1)), '11h00', null, 'Hải', '0902526688', 8.9, 2, 880000, 440000],
+      [new Date(Date.UTC(2026, 9, 1)), null, '7h45', 'Tâm', '0988557920', 1, 1, 360000, null],
+    ]);
+    const { rows } = await parseTicketWorkbook(buffer);
+    expect(rows).toMatchObject([
+      { phone: '0902526688', quantity: 2, deposit: 440000, day: '2026-10-01' },
+      { phone: '0988557920', quantity: 1, deposit: 0 },
+    ]);
+  });
+});
+
 describe('parseDeposit và đơn vị tiền', () => {
   it('đọc đúng số trong ô: số, chữ có dấu chấm, chữ có "k"', () => {
     expect(parseDeposit(170)).toBe(170);
