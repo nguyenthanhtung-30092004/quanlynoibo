@@ -5,6 +5,7 @@ import { Order } from '../entities/order.entity.js';
 import type { OrderFilterDto } from '../dto/query-orders.dto.js';
 import { REGULAR_CUSTOMER_MIN_ORDERS } from '../customer-type.util.js';
 import { escapeLike, seatColumnExpr } from '../mappers/order.mapper.js';
+import { phoneKeyOf } from '../order-duplicate.util.js';
 
 export class OrderFilterBuilder {
   /**
@@ -243,10 +244,17 @@ export class OrderFilterBuilder {
         // Chuỗi toàn số: có thể là số điện thoại (đầy đủ hoặc một phần) hoặc id đơn
         conds.push('order.phone LIKE :q');
         params.q = `%${escapeLike(keyword)}%`;
+        // Dán số dạng 84912345678 vẫn khớp số lưu 0912345678
+        conds.push('order.phoneKey LIKE :qKey');
+        params.qKey = `%${phoneKeyOf(keyword)}%`;
         if (keyword.length <= 9) {
           conds.push('order.id = :orderId');
           params.orderId = Number(keyword);
         }
+      } else if (/^[\d\s.\-+()]+$/.test(keyword) && phoneKeyOf(keyword)) {
+        // Số điện thoại dán vào có dấu cách, chấm, gạch, +84...: so theo số đã chuẩn hóa (cột phoneKey)
+        conds.push('order.phoneKey LIKE :q');
+        params.q = `%${phoneKeyOf(keyword)}%`;
       } else {
         conds.push('order.phone LIKE :q');
         params.q = `%${escapeLike(keyword.replace(/[\s.\-]/g, ''))}%`;

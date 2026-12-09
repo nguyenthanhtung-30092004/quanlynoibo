@@ -3,6 +3,7 @@ import type { JwtPayload } from '../../auth/decorators/current-user.decorator.js
 import { UserRole } from '../../users/entities/user.entity.js';
 import type { ColumnValuesKey, OrderFilterDto } from '../dto/query-orders.dto.js';
 import { escapeLike, seatColumnExpr } from '../mappers/order.mapper.js';
+import { phoneKeyOf } from '../order-duplicate.util.js';
 import { OrdersQueryService } from './orders-query.service.js';
 
 @Injectable()
@@ -85,9 +86,13 @@ export class OrdersColumnValuesService {
           .groupBy('order.phone');
 
         if (keyword) {
-          qb.andWhere('order.phone LIKE :valQ', {
-            valQ: `%${escapeLike(keyword)}%`,
-          });
+          // Dán số có dấu cách, chấm, gạch, +84... vẫn khớp: so theo số đã chuẩn hóa (cột phoneKey)
+          const digits = phoneKeyOf(keyword);
+          if (digits) {
+            qb.andWhere('order.phoneKey LIKE :valQ', { valQ: `%${digits}%` });
+          } else {
+            qb.andWhere('order.phone LIKE :valQ', { valQ: `%${escapeLike(keyword)}%` });
+          }
         }
         qb.orderBy('cnt', 'DESC').addOrderBy('val', 'ASC').limit(100);
 
