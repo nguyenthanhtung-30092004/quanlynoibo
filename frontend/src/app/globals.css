@@ -622,13 +622,13 @@ html.dark select.input-3d {
 }
 
 /*
- * Ô nhập hiện đại: nền nhạt, viền mảnh, bo tròn, không đổ bóng chìm.
- * Khi chọn vào thì nền trắng và có vòng sáng xanh mềm.
+ * Ô nhập hiện đại: nền trắng, viền mảnh, bo tròn, không đổ bóng chìm.
+ * Khi chọn vào có vòng sáng xanh mềm.
  */
 .input-3d {
   border-radius: 12px;
   border: 1px solid #e2e8f0;
-  background-color: #f8fafc;
+  background-color: #ffffff;
   box-shadow: none;
   color: #0f172a;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
