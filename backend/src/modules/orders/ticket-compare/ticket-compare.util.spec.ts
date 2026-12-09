@@ -152,6 +152,16 @@ describe('so theo ngày khởi hành và tiền cọc', () => {
     expect(r.depositMismatched).toEqual([]);
   });
 
+  it('SĐT chỉ có ở một file mà có cọc -> cũng nằm trong danh sách lệch cọc (khớp số đếm theo ngày)', () => {
+    const r = compareTicketCounts(
+      [row('0901', 1, { day: '2026-10-02' })],
+      [row('0901', 1, { day: '2026-10-02' }), row('0903', 1, { day: '2026-10-03', deposit: 440_000 })],
+    );
+    expect(r.onlyInB).toMatchObject([{ phone: '0903' }]);
+    expect(r.depositMismatched).toMatchObject([{ phone: '0903', day: '2026-10-03', depositB: 440_000 }]);
+    expect(r.byDay.find((d) => d.day === '2026-10-03')?.depositDiffPhones).toBe(1);
+  });
+
   it('bảng theo ngày: cộng vé, cọc hai bên và đếm SĐT lệch của từng ngày', () => {
     const r = compareTicketCounts(
       [row('0901', 1, { day: '2026-10-02', deposit: 200_000 }), row('0902', 2, { day: '2026-10-01' })],

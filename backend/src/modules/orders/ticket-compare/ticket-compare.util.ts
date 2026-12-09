@@ -64,7 +64,7 @@ export interface TicketCompareResult {
   onlyInB: PhoneDiff[];
   /** Có ở cả 2 file nhưng lệch số vé, sắp theo ngày rồi SĐT */
   ticketMismatched: PhoneDiff[];
-  /** Có ở cả 2 file nhưng lệch tiền cọc, sắp theo ngày rồi SĐT (một cặp lệch cả vé lẫn cọc có ở cả 2 nhóm) */
+  /** Lệch tiền cọc (kể cả SĐT chỉ có ở 1 file mà có cọc), sắp theo ngày rồi SĐT; một cặp lệch cả vé lẫn cọc có ở cả 2 nhóm */
   depositMismatched: PhoneDiff[];
   /** Tổng hợp theo từng ngày khởi hành (rỗng khi không so theo ngày), sắp theo ngày */
   byDay: DaySummary[];
@@ -172,7 +172,10 @@ export function compareTicketCounts(rowsA: TicketCompareRow[], rowsB: TicketComp
   for (const [key, a] of mapA) {
     const b = mapB.get(key);
     if (!b) {
-      onlyInA.push(diffOf(a, undefined));
+      const diff = diffOf(a, undefined);
+      onlyInA.push(diff);
+      // SĐT chỉ có ở một bên mà có cọc (và chuyến lệch tổng cọc) cũng là lệch cọc: phải hiện ở danh sách lệch cọc
+      if (depositReallyOff(a, undefined)) depositMismatched.push(diff);
       continue;
     }
     const ticketOff = a.quantity !== b.quantity;
@@ -186,7 +189,10 @@ export function compareTicketCounts(rowsA: TicketCompareRow[], rowsB: TicketComp
     if (depositOff) depositMismatched.push(diff);
   }
   for (const [key, b] of mapB) {
-    if (!mapA.has(key)) onlyInB.push(diffOf(undefined, b));
+    if (mapA.has(key)) continue;
+    const diff = diffOf(undefined, b);
+    onlyInB.push(diff);
+    if (depositReallyOff(undefined, b)) depositMismatched.push(diff);
   }
 
   const sum = (rows: TicketCompareRow[], f: (r: TicketCompareRow) => number) => rows.reduce((n, r) => n + f(r), 0);
@@ -215,13 +221,8 @@ export function compareTicketCounts(rowsA: TicketCompareRow[], rowsB: TicketComp
     for (const diff of new Set([...onlyInA, ...onlyInB, ...ticketMismatched])) {
       if (diff.delta !== 0) at(diff.day ?? '').ticketDiffPhones++;
     }
-    // Lệch cọc trong ngày: chỉ tính khách mà chuyến của họ thực sự lệch tổng cọc
-    const depositOffKeys = new Set(depositMismatched.map((d) => `${d.phone}|${d.day ?? ''}`));
-    for (const diff of [...onlyInA, ...onlyInB]) {
-      const g = diff.countA > 0 ? mapA.get(`${diff.phone}|${diff.day ?? ''}`) : mapB.get(`${diff.phone}|${diff.day ?? ''}`);
-      if (diff.depositDelta !== 0 && g && tripsOff(g.rows)) depositOffKeys.add(`${diff.phone}|${diff.day ?? ''}`);
-    }
-    for (const key of depositOffKeys) at(key.slice(key.indexOf('|') + 1)).depositDiffPhones++;
+    // Lệch cọc trong ngày: đúng bằng các SĐT trong danh sách lệch cọc, để bấm vào ngày thấy đủ số đó
+    for (const diff of depositMismatched) at(diff.day ?? '').depositDiffPhones++;
   }
 
   return {
