@@ -448,6 +448,38 @@ export function OrderFormModal({
   // Vé sắp đi của số đang nhập: báo ngay khi gõ xong số, trùng đúng chuyến thì khóa nút Lưu
   const { data: phoneTrips = [] } = usePhoneTrips(isOpen ? formState.phone : '', editingId);
   const duplicateTrip = findDuplicateTrip(phoneTrips, formState);
+
+  // Chọn một vé cũ của khách: điền sẵn các ô (giữ nguyên số điện thoại đang gõ).
+  // Ngày đi để trống vì vé mới phải khác chuyến, giữ nguyên sẽ bị chặn trùng.
+  const pickPhoneTrip = (o: Order) => {
+    setEditingRouteFallback(o.route?.name);
+    setFormState((p) => ({
+      ...p,
+      customerName: o.customerName ?? '',
+      routeId: o.route?.id ?? 0,
+      partner: o.partner ?? '',
+      vehicleType: o.vehicleType ?? '',
+      cabin: cabinFromLines(o.cabinLines),
+      ...goodsFields(o),
+      ...privateFields(o),
+      seatFront: o.seatFront,
+      seatMiddle: o.seatMiddle,
+      seatBack: o.seatBack,
+      seatCount: seatCountForEdit(o),
+      departureTime: o.departureTime,
+      departureDate: '',
+      sellPrice: o.sellPrice,
+      costPrice: o.costPrice,
+      deposit: o.deposit,
+      collectOnDelivery: o.collectOnDelivery,
+      commission: o.commission,
+      pickupPoint: o.pickupPoint ?? '',
+      dropoffPoint: o.dropoffPoint ?? '',
+      note: o.note ?? '',
+    }));
+    setFormErrors({});
+    showToast(`Đã điền sẵn từ vé ${formatOrderCode(o.id)}. Chọn ngày đi cho vé mới.`, 'info');
+  };
   // Đang lưu thì khóa nút, tránh bấm hai lần tạo hai vé
   const [saving, setSaving] = useState(false);
 
@@ -906,7 +938,11 @@ export function OrderFormModal({
 
                 {phoneTrips.length > 0 && (
                   <div className="sm:col-span-2">
-                    <PhoneTripsNotice trips={phoneTrips} duplicate={duplicateTrip} />
+                    <PhoneTripsNotice
+                      trips={phoneTrips}
+                      duplicate={duplicateTrip}
+                      onPick={editingId ? undefined : pickPhoneTrip}
+                    />
                   </div>
                 )}
 

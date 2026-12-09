@@ -44,6 +44,8 @@ export interface PhoneTrip {
   customerName: string | null;
   staffName: string | null;
   createdAt: string;
+  /** Toàn bộ vé: chọn thì form điền sẵn các ô */
+  order?: Order;
 }
 
 export interface Order {

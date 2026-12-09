@@ -180,22 +180,7 @@ export class OrdersQueryService {
       .createQueryBuilder('o')
       .leftJoin('o.route', 'route')
       .leftJoin('o.createdBy', 'staff')
-      .select([
-        'o.id',
-        'o.routeId',
-        'o.departureDate',
-        'o.departureTime',
-        'o.vehicleType',
-        'o.seatCount',
-        'o.vehicleCount',
-        'o.sellPrice',
-        'o.customerName',
-        'o.createdAt',
-        'route.id',
-        'route.name',
-        'staff.id',
-        'staff.fullName',
-      ])
+      .select(['o', 'route.id', 'route.name', 'staff.id', 'staff.fullName'])
       .where('o.cancelledAt IS NULL')
       .andWhere('o.phoneKey = normalize_phone(:phone)', { phone });
     if (opts.excludeId) qb.andWhere('o.id <> :excludeId', { excludeId: opts.excludeId });
@@ -224,6 +209,7 @@ export class OrdersQueryService {
       customerName: o.customerName,
       staffName: o.createdBy?.fullName ?? null,
       createdAt: new Date(o.createdAt).toISOString(),
+      order: toOrderView(o),
     }));
   }
 

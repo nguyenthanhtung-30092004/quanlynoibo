@@ -1,4 +1,5 @@
 import { GOODS_VEHICLE_TYPE } from './entities/order.entity.js';
+import type { toOrderView } from './mappers/order.mapper.js';
 
 /** Vé đã có của cùng số điện thoại, để cảnh báo / chặn nhập trùng */
 export interface PhoneTrip {
@@ -14,6 +15,8 @@ export interface PhoneTrip {
   customerName: string | null;
   staffName: string | null;
   createdAt: string;
+  /** Toàn bộ vé, để form tạo vé mới điền sẵn các ô khi nhân viên chọn */
+  order?: ReturnType<typeof toOrderView>;
 }
 
 /**
