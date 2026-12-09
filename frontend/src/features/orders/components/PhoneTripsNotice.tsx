@@ -1,15 +1,7 @@
 'use client';
 
-import {
-  ArrowRight,
-  CalendarBlank,
-  Clock,
-  CursorClick,
-  Info,
-  MapPin,
-  WarningCircle,
-} from '@phosphor-icons/react';
-import { formatDateTimeShort, formatOrderCode, formatVND } from '@/lib/format';
+import { Info, WarningCircle } from '@phosphor-icons/react';
+import { formatOrderCode, formatVND } from '@/lib/format';
 import type { Order, PhoneTrip } from '../types';
 
 function tripSize(t: PhoneTrip): string {
@@ -24,9 +16,12 @@ function shortDate(date: string): string {
   return m && d ? `${d}/${m}` : date;
 }
 
+const TH = 'px-2 py-1 text-left font-bold';
+const TD = 'px-2 py-1';
+
 /**
- * Hiện ngay dưới ô số điện thoại: các vé sắp đi của khách này (mọi nhân viên nhập).
- * Có `onPick` (đang tạo vé mới) thì mỗi vé là một thẻ bấm được: chọn để điền sẵn các ô.
+ * Hiện ngay dưới ô số điện thoại: bảng nhỏ các vé sắp đi khớp số đang gõ (mọi nhân viên nhập).
+ * Có `onPick` (đang tạo vé mới) thì bấm vào một dòng để điền sẵn các ô.
  * Vé trùng đúng chuyến đang chọn tô đỏ và nút Lưu bị khóa (form tự xử lý).
  */
 export function PhoneTripsNotice({
@@ -47,122 +42,98 @@ export function PhoneTripsNotice({
   return (
     <div
       role={duplicate ? 'alert' : 'status'}
-      className={`overflow-hidden rounded-2xl border shadow-sm ${
+      className={`overflow-hidden rounded-lg border text-xs ${
         duplicate
-          ? 'border-red-300 bg-red-50/70 dark:border-red-800 dark:bg-red-950/30'
-          : 'border-blue-200 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/20'
+          ? 'border-red-300 dark:border-red-800'
+          : 'border-slate-200 dark:border-slate-700'
       }`}
     >
-      <div
-        className={`flex items-start gap-2 px-3.5 py-2.5 text-sm font-bold ${
+      <p
+        className={`flex items-start gap-1.5 px-2 py-1.5 font-bold ${
           duplicate
-            ? 'bg-red-100/80 text-red-800 dark:bg-red-950/60 dark:text-red-200'
-            : 'bg-blue-100/70 text-blue-900 dark:bg-blue-950/50 dark:text-blue-200'
+            ? 'bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200'
+            : 'bg-slate-50 text-slate-700 dark:bg-slate-800/60 dark:text-slate-200'
         }`}
       >
         {duplicate ? (
-          <WarningCircle size={20} weight="fill" className="mt-px shrink-0" />
+          <WarningCircle size={15} weight="fill" className="mt-px shrink-0" />
         ) : (
-          <Info size={20} weight="fill" className="mt-px shrink-0" />
+          <Info size={15} weight="fill" className="mt-px shrink-0" />
         )}
-        <p className="leading-snug">
+        <span>
           {duplicate
             ? `Trùng vé ${formatOrderCode(duplicate.id)}: khách này đã có vé đúng chuyến này. Không lưu được vé mới, hãy mở vé ${formatOrderCode(duplicate.id)} để sửa (thêm ghế, đổi giá...).`
-            : `Tìm thấy ${trips.length} vé sắp đi.${canPick ? ' Bấm vào một vé để điền sẵn số điện thoại và thông tin vào form.' : ' Kiểm tra kỹ để không nhập trùng.'}`}
-        </p>
-      </div>
+            : `Tìm thấy ${trips.length} vé sắp đi.${canPick ? ' Bấm vào một dòng để điền sẵn vào form.' : ' Kiểm tra kỹ để không nhập trùng.'}`}
+        </span>
+      </p>
 
-      <ul className="space-y-2 p-2.5">
-        {shown.map((t) => {
-          const isDup = t.id === duplicate?.id;
-          const clickable = canPick && !!t.order;
-          const size = tripSize(t);
-          const body = (
-            <>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="tnum font-mono text-xs font-bold text-slate-600 dark:text-slate-300">{t.phone}</span>
-                <span
-                  className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-black ${
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[34rem] border-t border-slate-200 dark:border-slate-700">
+          <thead className="bg-slate-100/70 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-800/40 dark:text-slate-400">
+            <tr>
+              <th className={TH}>Mã</th>
+              <th className={TH}>SĐT</th>
+              <th className={TH}>Khách</th>
+              <th className={TH}>Tuyến</th>
+              <th className={TH}>Ngày</th>
+              <th className={TH}>Giờ</th>
+              <th className={TH}>Loại</th>
+              <th className={`${TH} text-right`}>Giá bán</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {shown.map((t) => {
+              const isDup = t.id === duplicate?.id;
+              const clickable = canPick && !!t.order;
+              const size = tripSize(t);
+              const type = [t.vehicleType, size].filter(Boolean).join(' · ');
+              return (
+                <tr
+                  key={t.id}
+                  tabIndex={clickable ? 0 : undefined}
+                  onClick={clickable ? () => onPick?.(t.order!) : undefined}
+                  onKeyDown={
+                    clickable
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onPick?.(t.order!);
+                          }
+                        }
+                      : undefined
+                  }
+                  title={clickable ? 'Bấm để điền sẵn vào form' : undefined}
+                  className={`${
                     isDup
-                      ? 'bg-red-600 text-white'
-                      : 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
+                      ? 'bg-red-50 font-bold text-red-700 dark:bg-red-950/30 dark:text-red-300'
+                      : 'text-slate-800 dark:text-slate-100'
+                  } ${
+                    clickable
+                      ? 'cursor-pointer hover:bg-blue-50 focus-visible:bg-blue-50 focus-visible:outline-none dark:hover:bg-blue-950/30 dark:focus-visible:bg-blue-950/30'
+                      : ''
                   }`}
                 >
-                  {formatOrderCode(t.id)}
-                </span>
-                <span className="flex min-w-0 items-center gap-1 text-sm font-bold text-slate-900 dark:text-slate-100">
-                  <MapPin size={15} weight="fill" className="shrink-0 text-blue-600 dark:text-blue-400" />
-                  <span className="truncate">{t.routeName ?? 'Tuyến?'}</span>
-                </span>
-              </div>
-
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-                <span className="tnum inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700">
-                  <CalendarBlank size={13} weight="bold" />
-                  {shortDate(t.departureDate)}
-                </span>
-                <span className="tnum inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700">
-                  <Clock size={13} weight="bold" />
-                  {t.departureTime}
-                </span>
-                {t.vehicleType && (
-                  <span className="rounded-full bg-white px-2 py-0.5 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700">
-                    {t.vehicleType}
-                    {size && ` · ${size}`}
-                  </span>
-                )}
-                {!t.vehicleType && size && (
-                  <span className="rounded-full bg-white px-2 py-0.5 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700">
-                    {size}
-                  </span>
-                )}
-                {t.sellPrice > 0 && (
-                  <span className="tnum rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800">
-                    {formatVND(t.sellPrice)}
-                  </span>
-                )}
-              </div>
-
-              <p className="mt-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {t.staffName ?? 'Nhân viên'} nhập lúc {formatDateTimeShort(t.createdAt)}
-              </p>
-            </>
-          );
-
-          const cardClass = `flex w-full items-center gap-3 rounded-xl border bg-white px-3 py-2.5 text-left dark:bg-slate-900/60 ${
-            isDup ? 'border-red-300 dark:border-red-800' : 'border-slate-200 dark:border-slate-700'
-          }`;
-
-          return (
-            <li key={t.id}>
-              {clickable ? (
-                <button
-                  type="button"
-                  onClick={() => onPick?.(t.order!)}
-                  className={`${cardClass} group transition hover:-translate-y-px hover:border-blue-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:border-blue-500`}
-                >
-                  <div className="min-w-0 flex-1">{body}</div>
-                  <span className="flex shrink-0 flex-col items-center gap-0.5 rounded-lg bg-blue-600 px-2.5 py-2 text-[11px] font-black text-white shadow-sm transition group-hover:bg-blue-700">
-                    <CursorClick size={18} weight="fill" />
-                    <span className="flex items-center gap-0.5">
-                      Chọn <ArrowRight size={11} weight="bold" />
-                    </span>
-                  </span>
-                </button>
-              ) : (
-                <div className={cardClass}>
-                  <div className="min-w-0 flex-1">{body}</div>
-                </div>
-              )}
-            </li>
-          );
-        })}
-        {trips.length > shown.length && (
-          <li className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-            … và {trips.length - shown.length} vé khác
-          </li>
-        )}
-      </ul>
+                  <td className={`${TD} font-mono font-bold`}>{formatOrderCode(t.id)}</td>
+                  <td className={`${TD} tnum font-mono`}>{t.phone}</td>
+                  <td className={`${TD} max-w-[8rem] truncate`}>{t.customerName ?? ''}</td>
+                  <td className={`${TD} max-w-[10rem] truncate`}>{t.routeName ?? 'Tuyến?'}</td>
+                  <td className={`${TD} tnum whitespace-nowrap`}>{shortDate(t.departureDate)}</td>
+                  <td className={`${TD} tnum whitespace-nowrap`}>{t.departureTime}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{type}</td>
+                  <td className={`${TD} tnum whitespace-nowrap text-right`}>
+                    {t.sellPrice > 0 ? formatVND(t.sellPrice) : ''}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {trips.length > shown.length && (
+        <p className="border-t border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          … và {trips.length - shown.length} vé khác
+        </p>
+      )}
     </div>
   );
 }
