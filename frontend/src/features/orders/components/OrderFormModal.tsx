@@ -15,7 +15,7 @@ import { RouteCombobox } from '@/features/xvip/RouteCombobox';
 import { SuggestInput } from '@/features/xvip/SuggestInput';
 import { DateInput, TimeInput } from '@/features/xvip/PickerInput';
 import { handleArrowNav } from '@/features/xvip/arrow-nav';
-import { formatDateVN, formatOrderCode } from '@/lib/format';
+import { formatDateVN, formatOrderCode, formatVND } from '@/lib/format';
 import { getVnToday } from '@/lib/time';
 import { parseOrderText } from '../parse-order-text';
 import { usePhoneTrips } from '../hooks';
@@ -1205,61 +1205,107 @@ export function OrderFormModal({
                   />
                 </Field>
               ) : isCabin ? (
-                <div className="space-y-2">
-                  <div className="hidden grid-cols-[5rem_4.5rem_1fr_1fr_1fr] items-center gap-2 px-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:grid">
-                    <span>Loại</span>
-                    <span className="text-center">Số lượng</span>
-                    <span>Giá nhập (1 cabin)</span>
-                    <span>Giá bán (1 cabin)</span>
-                    <span>Đã cọc (dòng này)</span>
-                  </div>
-                  {CABIN_KINDS.map((kind) => (
-                    <div
-                      key={kind}
-                      className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-800/60 sm:grid-cols-[5rem_4.5rem_1fr_1fr_1fr] sm:items-center"
-                    >
-                      <span className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-                        {CABIN_LABELS[kind]}
-                      </span>
-                      <label className="block min-w-0">
-                        <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:hidden">Số lượng</span>
-                        <NumInput
-                          className={`input-3d text-center font-bold ${formErrors.seats ? '!border-red-500' : ''}`}
-                          value={formState.cabin[kind].quantity}
-                          onChange={(n) => updateCabin(kind, { quantity: n })}
-                          min={0}
-                          max={60}
-                          blankZero
-                        />
-                      </label>
-                      <label className="block min-w-0">
-                        <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:hidden">Giá nhập (1 cabin)</span>
-                        <MoneyInput
-                          className="input-3d min-w-0 text-right font-bold"
-                          value={formState.cabin[kind].costPrice}
-                          onChange={(n) => updateCabin(kind, { costPrice: n })}
-                        />
-                      </label>
-                      <label className="block min-w-0">
-                        <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:hidden">Giá bán (1 cabin)</span>
-                        <MoneyInput
-                          className="input-3d min-w-0 text-right font-bold text-blue-900 dark:text-blue-400"
-                          value={formState.cabin[kind].sellPrice}
-                          onChange={(n) => updateCabin(kind, { sellPrice: n })}
-                        />
-                      </label>
-                      <label className="block min-w-0">
-                        <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:hidden">Đã cọc (dòng này)</span>
-                        <MoneyInput
-                          className="input-3d min-w-0 text-right font-bold"
-                          value={formState.cabin[kind].deposit}
-                          onChange={(n) => updateCabin(kind, { deposit: n })}
-                        />
-                      </label>
-                    </div>
-                  ))}
+                <div className="space-y-3">
+                  {CABIN_KINDS.map((kind) => {
+                    const line = formState.cabin[kind];
+                    const qty = Number(line.quantity) || 0;
+                    const cost = Number(line.costPrice) || 0;
+                    const sell = Number(line.sellPrice) || 0;
+                    const dep = Number(line.deposit) || 0;
+                    const totalSell = qty * sell;
+                    const totalCost = qty * cost;
+                    const profit = totalSell - totalCost;
+
+                    return (
+                      <div
+                        key={kind}
+                        className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-700/80 dark:bg-slate-900/60"
+                      >
+                        {/* Hàng trên: Tên loại + Số lượng + Tóm tắt nhanh */}
+                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5 dark:border-slate-700/60">
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex size-2 rounded-full bg-blue-600 shadow-[0_0_6px_rgba(37,99,235,0.7)]" />
+                            <span className="text-xs font-black uppercase tracking-wide text-slate-800 dark:text-slate-100">
+                              {CABIN_LABELS[kind]}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                              Số lượng:
+                            </span>
+                            <div className="w-20">
+                              <NumInput
+                                className={`input-3d !h-9 text-center font-bold ${
+                                  formErrors.seats ? '!border-red-500' : ''
+                                }`}
+                                value={line.quantity}
+                                onChange={(n) => updateCabin(kind, { quantity: n })}
+                                min={0}
+                                max={60}
+                                blankZero
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Hàng dưới: 3 ô tiền rộng rãi (Giá nhập, Giá bán, Đã cọc) */}
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                          <label className="block">
+                            <span className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                              Giá nhập (1 cabin)
+                            </span>
+                            <MoneyInput
+                              className="input-3d !h-9 text-right font-bold"
+                              value={line.costPrice}
+                              onChange={(n) => updateCabin(kind, { costPrice: n })}
+                            />
+                          </label>
+
+                          <label className="block">
+                            <span className="mb-1 block text-[11px] font-bold text-blue-700 dark:text-blue-400">
+                              Giá bán (1 cabin)
+                            </span>
+                            <MoneyInput
+                              className="input-3d !h-9 text-right font-bold text-blue-900 dark:text-blue-400"
+                              value={line.sellPrice}
+                              onChange={(n) => updateCabin(kind, { sellPrice: n })}
+                            />
+                          </label>
+
+                          <label className="block">
+                            <span className="mb-1 block text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                              Đã cọc (dòng này)
+                            </span>
+                            <MoneyInput
+                              className="input-3d !h-9 text-right font-bold text-amber-900 dark:text-amber-300"
+                              value={line.deposit}
+                              onChange={(n) => updateCabin(kind, { deposit: n })}
+                            />
+                          </label>
+                        </div>
+
+                        {/* Dòng tính tổng phụ khi có số lượng */}
+                        {qty > 0 && (
+                          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 border-t border-dashed border-slate-200 pt-2 text-[11px] font-semibold text-slate-500 dark:border-slate-700/60 dark:text-slate-400">
+                            <span>
+                              Tổng bán: <strong className="text-blue-700 dark:text-blue-400">{formatVND(totalSell)}</strong>
+                            </span>
+                            <span>
+                              Lãi dòng: <strong className="text-emerald-700 dark:text-emerald-400">{formatVND(profit)}</strong>
+                            </span>
+                            {dep > 0 && (
+                              <span>
+                                Cọc: <strong className="text-amber-700 dark:text-amber-400">{formatVND(dep)}</strong>
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Mỗi loại cabin có thể được khách cọc một số tiền khác nhau; tổng cọc của đơn = cộng các dòng trên.
+                    Mỗi loại cabin có thể có giá bán & tiền cọc riêng; tổng cọc toàn đơn = cộng các dòng trên.
                   </p>
                 </div>
               ) : (
@@ -1391,14 +1437,14 @@ export function OrderFormModal({
                 <Field
                   label={
                     isCabin ? (
-                      <>Đã cọc <span className="font-black text-red-600 dark:text-red-400">XVIP</span> (tổng các dòng cabin)</>
+                      <>Đã cọc <span className="font-black text-red-600 dark:text-red-400">XVIP</span> (tự tính từ các dòng cabin)</>
                     ) : (
                       <>Đã cọc <span className="font-black text-red-600 dark:text-red-400">XVIP</span></>
                     )
                   }
                 >
                   <MoneyInput
-                    className="input-3d"
+                    className={`input-3d ${isCabin ? '!bg-slate-100 font-bold text-slate-700 dark:!bg-slate-800/80 dark:text-slate-200' : ''}`}
                     value={formState.deposit}
                     onChange={(n) => setFormState((p) => ({ ...p, deposit: n }))}
                     disabled={isCabin}
