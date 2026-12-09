@@ -1,25 +1,13 @@
 'use client';
 
-import { WarningCircle } from '@phosphor-icons/react';
-import { formatOrderCode, formatVND } from '@/lib/format';
+import { CaretRight, WarningCircle } from '@phosphor-icons/react';
+import { formatOrderCode } from '@/lib/format';
 import { getVnToday } from '@/lib/time';
 import { phoneKeyOf } from '../phone-duplicate';
 import type { Order, PhoneTrip } from '../types';
 
-function tripSize(t: PhoneTrip): string {
-  if (t.vehicleCount > 0) return `${t.vehicleCount} xe`;
-  if (t.seatCount > 0) return `${t.seatCount} ghế`;
-  return '';
-}
-
-/** 'YYYY-MM-DD' -> 'DD/MM' */
-function shortDate(date: string): string {
-  const [, m, d] = date.split('-');
-  return m && d ? `${d}/${m}` : date;
-}
-
-const TH = 'px-2 py-1 text-left font-bold';
-const TD = 'px-2 py-1';
+const TH = 'px-2.5 py-1 text-left font-bold';
+const TD = 'px-2.5 py-1.5';
 
 /**
  * Hiện ngay dưới ô số điện thoại:
@@ -97,30 +85,23 @@ export function PhoneTripsNotice({
           </ul>
         </div>
       )}
-      <p className="bg-slate-50 px-2 py-1 font-bold text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
-        {`Vé gần nhất theo từng tuyến của số này (${shown.length}).${canPick ? ' Bấm vào một dòng để điền sẵn vào form.' : ''}`}
+      <p className="bg-slate-50 px-2.5 py-1.5 font-bold text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+        {`Gợi ý theo số này (${shown.length})${canPick ? ' · bấm một dòng để điền sẵn vào form' : ''}`}
       </p>
 
       <div className="max-h-56 overflow-auto">
-        <table className="w-full min-w-[34rem] border-t border-slate-200 dark:border-slate-700">
+        <table className="w-full border-t border-slate-200 dark:border-slate-700">
           <thead className="sticky top-0 bg-slate-100 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
             <tr>
-              <th className={TH}>Mã</th>
-              <th className={TH}>SĐT</th>
-              <th className={TH}>Khách</th>
+              <th className={TH}>Tên khách</th>
               <th className={TH}>Tuyến</th>
-              <th className={TH}>Ngày</th>
-              <th className={TH}>Giờ</th>
-              <th className={TH}>Loại</th>
-              <th className={`${TH} text-right`}>Giá bán</th>
+              <th className="w-6" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {shown.map((t) => {
               const isDup = t.id === duplicate?.id;
               const clickable = canPick && !!t.order;
-              const size = tripSize(t);
-              const type = [t.vehicleType, size].filter(Boolean).join(' · ');
               return (
                 <tr
                   key={t.id}
@@ -137,7 +118,7 @@ export function PhoneTripsNotice({
                       : undefined
                   }
                   title={clickable ? 'Bấm để điền sẵn vào form' : undefined}
-                  className={`${
+                  className={`group ${
                     isDup
                       ? 'bg-red-50 font-bold text-red-700 dark:bg-red-950/30 dark:text-red-300'
                       : 'text-slate-800 dark:text-slate-100'
@@ -147,15 +128,14 @@ export function PhoneTripsNotice({
                       : ''
                   }`}
                 >
-                  <td className={`${TD} font-mono font-bold`}>{formatOrderCode(t.id)}</td>
-                  <td className={`${TD} tnum font-mono`}>{t.phone}</td>
-                  <td className={`${TD} max-w-[8rem] truncate`}>{t.customerName ?? ''}</td>
-                  <td className={`${TD} max-w-[10rem] truncate`}>{t.routeName ?? 'Tuyến?'}</td>
-                  <td className={`${TD} tnum whitespace-nowrap`}>{shortDate(t.departureDate)}</td>
-                  <td className={`${TD} tnum whitespace-nowrap`}>{t.departureTime}</td>
-                  <td className={`${TD} whitespace-nowrap`}>{type}</td>
-                  <td className={`${TD} tnum whitespace-nowrap text-right`}>
-                    {t.sellPrice > 0 ? formatVND(t.sellPrice) : ''}
+                  <td className={`${TD} max-w-[10rem] truncate font-bold`}>{t.customerName || 'Chưa có tên'}</td>
+                  <td className={`${TD} truncate`}>
+                    <span className="inline-block rounded-full bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+                      {t.routeName ?? 'Tuyến?'}
+                    </span>
+                  </td>
+                  <td className="pr-2 text-right text-slate-300 group-hover:text-blue-500">
+                    {clickable && <CaretRight size={12} weight="bold" />}
                   </td>
                 </tr>
               );
