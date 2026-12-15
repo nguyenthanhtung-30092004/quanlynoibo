@@ -6,9 +6,8 @@ import { useCurrentUser } from '@/features/auth/hooks';
 import { DashboardOrdersModal } from '@/features/orders/components/DashboardOrdersModal';
 import { useKpi, useOrders } from '@/features/orders/hooks';
 import { useRoutes } from '@/features/routes/hooks';
-import { useActiveStaff, useResignedStaff, useUsers } from '@/features/users/hooks';
 import { Modal } from '@/features/xvip/Modal';
-import { Avatar, Card, PageTitle } from '@/features/xvip/ui';
+import { Card, PageTitle } from '@/features/xvip/ui';
 import { money } from '@/features/xvip/data';
 import { CustomerTypeChart } from '@/features/xvip/customer-type-chart';
 import { buildRouteStats } from '@/features/xvip/route-stats';
@@ -30,11 +29,6 @@ function MessageStat({ label, value, tone }: { label: string; value: number; ton
   );
 }
 
-/** Danh sách nhân viên: doanh số (hoa hồng) cao xếp trước; bằng nhau thì nhiều vé, rồi nhiều đơn */
-function bySales(a: { commission: number; seats: number; total: number }, b: { commission: number; seats: number; total: number }) {
-  return b.commission - a.commission || b.seats - a.seats || b.total - a.total;
-}
-
 /** Chỉ Admin xem tổng quan; nhân viên được chuyển sang trang Quản lý vé */
 export default function OverviewPage() {
   const router = useRouter();
@@ -54,11 +48,7 @@ function OverviewContent() {
   const { range, basis } = useDateFilter();
   const dates = rangeParams(range, basis);
   // Đang mở danh sách vé của một tuyến hoặc một nhân viên
-  const [selected, setSelected] = useState<
-    | { kind: 'staff'; id: number; name: string }
-    | { kind: 'partner'; name: string }
-    | null
-  >(null);
+  const [selected, setSelected] = useState<{ kind: 'partner'; name: string } | null>(null);
   const [showMessages, setShowMessages] = useState(false);
   const { data: kpiData, isLoading: kpiLoading } = useKpi(undefined, dates);
   const { data: ordersData } = useOrders({
@@ -72,13 +62,6 @@ function OverviewContent() {
     page: 1,
   });
   const { data: routesData } = useRoutes();
-  const { data: me } = useCurrentUser();
-  const isAdmin = me?.role === 'ADMIN';
-  // API người dùng chỉ dành cho Admin; nhân viên không xem doanh thu
-  const { data: usersData } = useUsers({ page: 1, search: '' }, isAdmin);
-  const { data: activeStaffList = [] } = useActiveStaff(isAdmin);
-  const { data: resignedStaff = [] } = useResignedStaff(isAdmin);
-
 
   const orders = useMemo(() => ordersData?.data ?? [], [ordersData]);
   const routes = useMemo(() => routesData?.data ?? [], [routesData]);
@@ -129,44 +112,6 @@ function OverviewContent() {
   // Hai chiều của cùng một tuyến được gộp lại; trang "Tỷ lệ vé theo tuyến" hiển thị đầy đủ, ở đây chỉ để tách khách quen / lạ
   const routeStats = useMemo(() => buildRouteStats(kpiData?.byRoute ?? [], routes), [kpiData, routes]);
 
-  // Toàn bộ nhân viên tổng đài và kết quả bán vé
-  const staffPodium = useMemo(() => {
-    const kpiByStaffMap = new Map((kpiData?.byStaff ?? []).map((s) => [s.staffId, s]));
-
-    if (activeStaffList.length > 0) {
-      return activeStaffList
-        .map((u) => {
-          const stats = kpiByStaffMap.get(u.id);
-          return {
-            staffId: u.id,
-            fullName: u.fullName,
-            total: stats?.total ?? 0,
-            seats: stats?.seats ?? 0,
-            commission: stats?.commission ?? 0,
-          };
-        })
-        .sort(bySales);
-    }
-
-    if (kpiData?.byStaff && kpiData.byStaff.length > 0) {
-      return [...kpiData.byStaff].sort(bySales);
-    }
-
-    const staffUsers = usersData?.data?.filter((u) => u.role === 'STAFF') ?? [];
-    return staffUsers
-      .map((u) => {
-        const matchOrders = orders.filter((o) => o.staff?.id === u.id);
-        return {
-          staffId: u.id,
-          fullName: u.fullName,
-          total: matchOrders.length,
-          seats: matchOrders.reduce((sum, o) => sum + (o.tickets || 0), 0),
-          commission: matchOrders.reduce((sum, o) => sum + (o.commission || 0), 0),
-        };
-      })
-      .sort(bySales);
-  }, [activeStaffList, kpiData, usersData, orders]);
-
   return (
     <>
       <PageTitle
@@ -204,7 +149,7 @@ function OverviewContent() {
         ))}
       </div>
 
-      <div className="mt-5 grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         {/* Hoa hồng & số vé theo đối tác */}
         <Card
           title="Hoa hồng, số đơn & vé theo đối tác"
@@ -221,64 +166,6 @@ function OverviewContent() {
         {/* Khách quen / khách mới theo số điện thoại */}
         <Card title="Khách quen & khách mới">
           <CustomerTypeChart data={kpiData?.byCustomerType} routes={routeStats} />
-        </Card>
-
-        {/* Nhân viên tổng đài */}
-        <Card title="Nhân viên tổng đài">
-          {staffPodium.length === 0 ? (
-            <div className="py-8 text-center text-xs font-bold text-slate-400">
-              Chưa có nhân viên nào trong cơ sở dữ liệu.
-            </div>
-          ) : (
-            <ol className="space-y-3 pt-1">
-              {staffPodium.map((s, i) => (
-                <li key={s.staffId || s.fullName}>
-                <button
-                  type="button"
-                  onClick={() => s.staffId && setSelected({ kind: 'staff', id: s.staffId, name: s.fullName })}
-                  title="Bấm để xem toàn bộ vé của nhân viên này"
-                  className="flex w-full cursor-pointer items-center gap-3 text-sm rounded-lg p-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                >
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-black text-slate-600 dark:text-slate-300 shadow-sm border border-slate-200 dark:border-slate-700">
-                    {i + 1}
-                  </span>
-                  <Avatar name={s.fullName} />
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
-                    <span className="min-w-0 break-words font-semibold text-slate-800 dark:text-slate-200 sm:flex-1">
-                      {s.fullName}
-                    </span>
-                    <div className="flex items-center justify-between gap-3 sm:justify-end">
-                      <span className="tnum shrink-0 text-xs font-bold text-slate-500 dark:text-slate-400">{s.total} đơn · {s.seats} vé</span>
-                      <span className="tnum shrink-0 text-right font-black text-emerald-700 dark:text-emerald-400 sm:w-24">
-                        {money(s.commission || 0)}đ
-                      </span>
-                    </div>
-                  </div>
-                </button>
-                </li>
-              ))}
-            </ol>
-          )}
-          {isAdmin && resignedStaff.length > 0 && (
-            <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-700">
-              <div className="mb-2 text-xs font-bold uppercase tracking-wide text-rose-600 dark:text-rose-400">
-                Đã nghỉ việc ({resignedStaff.length})
-              </div>
-              <ul className="space-y-1.5">
-                {resignedStaff.map((u) => (
-                  <li key={u.id} className="flex items-center gap-3 rounded-lg p-1.5 text-sm opacity-70">
-                    <Avatar name={u.fullName} />
-                    <span className="min-w-0 flex-1 break-words font-semibold text-slate-600 dark:text-slate-300">
-                      {u.fullName}
-                    </span>
-                    <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                      Đã nghỉ việc
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </Card>
       </div>
 
@@ -299,18 +186,18 @@ function OverviewContent() {
       {selected && (
         <DashboardOrdersModal
           title={
-            selected.kind === 'partner' ? `Vé của đối tác ${selected.name}` : `Vé của nhân viên ${selected.name}`
+            `Vé của đối tác ${selected.name}`
           }
           filters={{
-            staffId: selected.kind === 'staff' ? selected.id : 'all',
+            staffId: 'all',
             routeId: 'all',
-            partner: selected.kind === 'partner' ? selected.name : undefined,
+            partner: selected.name,
             dateFrom: null,
             dateTo: null,
             ...dates,
           }}
           showRoute
-          showStaff={selected.kind !== 'staff'}
+          showStaff
           onClose={() => setSelected(null)}
         />
       )}
