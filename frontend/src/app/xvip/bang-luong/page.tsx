@@ -172,6 +172,8 @@ export default function PayrollPage() {
   const [additionsId, setAdditionsId] = useState<number | null>(null);
   // Ô tìm nhân viên theo tên: chỉ lọc phần hiển thị, tổng tiền vẫn tính trên mọi nhân viên
   const [search, setSearch] = useState('');
+  // Hai tab: lương nhân viên đang làm / lương người đã nghỉ việc (tài khoản bị khóa)
+  const [tab, setTab] = useState<'active' | 'resigned'>('active');
 
   // Header của trang cũng dính và cao không cố định (xuống dòng khi hẹp): đo để thanh tháng dính ngay bên dưới
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -265,7 +267,7 @@ export default function PayrollPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- payrollOf chỉ đọc các giá trị chấm công đã liệt kê
   }, [data, att, congById, lateById, overtimeById, attDaysById]);
 
-  const rows = useMemo(() => {
+  const allRows = useMemo(() => {
     if (!data || !config) return [];
     return data.staff
       .map((s) => {
@@ -275,6 +277,14 @@ export default function PayrollPage() {
       .sort((a, b) => (savedOrder.get(a.staff.id) ?? 0) - (savedOrder.get(b.staff.id) ?? 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- payrollOf chỉ đọc các giá trị chấm công đã liệt kê
   }, [data, config, entries, att, congById, lateById, overtimeById, attDaysById, savedOrder]);
+
+  const resignedCount = useMemo(() => allRows.filter((r) => !r.staff.isActive).length, [allRows]);
+  const activeCount = allRows.length - resignedCount;
+  // Chỉ hiện nhân viên thuộc tab đang chọn; tổng tiền, xuất Excel cũng theo tab
+  const rows = useMemo(
+    () => allRows.filter((r) => (tab === 'resigned' ? !r.staff.isActive : r.staff.isActive)),
+    [allRows, tab],
+  );
 
   // Giữ số thứ tự gốc (theo bảng đầy đủ) để lọc xong STT không bị đánh lại từ 1
   const visibleRows = useMemo(
@@ -420,7 +430,7 @@ export default function PayrollPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: monthLabel(month), value: data ? `${data.daysInMonth} ngày · ${std} công chuẩn` : '...' },
-          { label: 'Nhân viên', value: data ? `${data.staff.length} người` : '...' },
+          { label: tab === 'resigned' ? 'Đã nghỉ việc' : 'Nhân viên', value: data ? `${rows.length} người` : '...' },
           { label: 'Tổng hoa hồng (doanh số)', value: data ? vnd(totals.commission) : '...' },
           { label: 'Tổng quỹ lương', value: data ? vnd(totals.total) : '...' },
         ].map((s, i) => (
@@ -444,6 +454,28 @@ export default function PayrollPage() {
         ))}
       </div>
 
+      <div className="mt-5 flex w-fit gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-700 dark:bg-slate-900" role="tablist">
+        {([
+          { key: 'active', label: 'Lương nhân viên', count: activeCount },
+          { key: 'resigned', label: 'Lương người nghỉ việc', count: resignedCount },
+        ] as const).map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${
+              tab === t.key
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            {t.label} ({t.count})
+          </button>
+        ))}
+      </div>
+
       <div className="mt-5">
         <StaffSearch value={search} onChange={setSearch} shown={visibleRows.length} total={rows.length} />
       </div>
@@ -451,7 +483,7 @@ export default function PayrollPage() {
       {/* Bảng lương */}
       <Card
         className="mt-5 !p-0 overflow-clip"
-        title={`Bảng Lương Dự Kiến ${monthLabel(month).toLowerCase()}`}
+        title={`${tab === 'resigned' ? 'Bảng Lương Người Nghỉ Việc' : 'Bảng Lương Dự Kiến'} ${monthLabel(month).toLowerCase()}`}
       >
         {/* Máy tính: bảng đầy đủ các cột */}
         <div className="hidden md:block">
@@ -517,7 +549,7 @@ export default function PayrollPage() {
               ) : visibleRows.length === 0 ? (
                 <tr>
                   <td colSpan={19} className="p-8 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
-                    {rows.length === 0 ? 'Chưa có nhân viên nào.' : `Không tìm thấy nhân viên "${search.trim()}".`}
+                    {rows.length === 0 ? (tab === 'resigned' ? 'Chưa có người nghỉ việc nào.' : 'Chưa có nhân viên nào.') : `Không tìm thấy nhân viên "${search.trim()}".`}
                   </td>
                 </tr>
               ) : (
@@ -761,7 +793,7 @@ export default function PayrollPage() {
             </p>
           ) : visibleRows.length === 0 ? (
             <p className="p-6 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
-              {rows.length === 0 ? 'Chưa có nhân viên nào.' : `Không tìm thấy nhân viên "${search.trim()}".`}
+              {rows.length === 0 ? (tab === 'resigned' ? 'Chưa có người nghỉ việc nào.' : 'Chưa có nhân viên nào.') : `Không tìm thấy nhân viên "${search.trim()}".`}
             </p>
           ) : (
             <>
