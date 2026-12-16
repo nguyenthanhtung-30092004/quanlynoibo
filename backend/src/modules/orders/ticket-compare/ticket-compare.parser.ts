@@ -177,6 +177,7 @@ export async function parseTicketWorkbook(buffer: Buffer): Promise<{ rows: Ticke
   let dataStartRow = 0;
   let foundHeader = false;
   let sawSheet = false;
+  let sawAnyRow = false;
 
   const processRow = (row: ExcelJS.Row) => {
     const get = (f: FieldKey): ExcelJS.CellValue => {
@@ -216,6 +217,7 @@ export async function parseTicketWorkbook(buffer: Buffer): Promise<{ rows: Ticke
 
     for await (const row of source) {
       if (++scanned > MAX_SCANNED_ROWS) throw new Error(TOO_MANY_ROWS_MESSAGE);
+      sawAnyRow = true;
       if (!dataStartRow) {
         if (row.number <= HEADER_SEARCH_ROWS + 1) {
           head.set(row.number, row);
@@ -262,6 +264,7 @@ export async function parseTicketWorkbook(buffer: Buffer): Promise<{ rows: Ticke
     result.cancelledCount = 0;
     foundHeader = false;
     sawSheet = false;
+    sawAnyRow = false;
     const workbook = new ExcelJS.Workbook();
     try {
       await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
@@ -278,6 +281,9 @@ export async function parseTicketWorkbook(buffer: Buffer): Promise<{ rows: Ticke
 
   if (!sawSheet) throw new Error('File Excel không có trang tính nào.');
   if (!foundHeader) {
+    if (!sawAnyRow) {
+      throw new Error('File Excel đang trống (không có dòng dữ liệu nào). Hãy xuất lại file có dữ liệu rồi thử lại.');
+    }
     throw new Error('Không tìm thấy cột "Số điện thoại" trong file. Hãy kiểm tra lại file Excel.');
   }
   if (result.rows.length === 0 && result.cancelledCount === 0) {

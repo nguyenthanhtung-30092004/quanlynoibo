@@ -109,6 +109,11 @@ describe('parseTicketWorkbook', () => {
     ]);
     await expect(parseTicketWorkbook(buffer)).rejects.toThrow(/Số điện thoại/);
   });
+
+  it('file Excel trống (không có ô nào) -> báo file trống, không đổ lỗi cho cột Số điện thoại', async () => {
+    const buffer = await workbookBuffer([]);
+    await expect(parseTicketWorkbook(buffer)).rejects.toThrow(/đang trống/);
+  });
 });
 
 describe('file đối chiếu công nợ nhà xe (nhiều sheet, cột Ngày / SDT / Đã thu tiền)', () => {

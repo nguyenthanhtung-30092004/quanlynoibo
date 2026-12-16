@@ -10,7 +10,7 @@ export interface TicketCompareResponse extends TicketCompareResult {
 @Injectable()
 export class TicketCompareService {
   async compare(bufferA: Buffer, bufferB: Buffer): Promise<TicketCompareResponse> {
-    const [a, b] = await Promise.all([this.parse(bufferA), this.parse(bufferB)]);
+    const [a, b] = await Promise.all([this.parse(bufferA, 'File A'), this.parse(bufferB, 'File B')]);
     return {
       ...compareTicketCounts(a.rows, b.rows),
       cancelledCountA: a.cancelledCount,
@@ -18,11 +18,11 @@ export class TicketCompareService {
     };
   }
 
-  private async parse(buffer: Buffer) {
+  private async parse(buffer: Buffer, label: string) {
     try {
       return await parseTicketWorkbook(buffer);
     } catch (err) {
-      throw new BadRequestException(err instanceof Error ? err.message : 'File không hợp lệ.');
+      throw new BadRequestException(`${label}: ${err instanceof Error ? err.message : 'File không hợp lệ.'}`);
     }
   }
 }
